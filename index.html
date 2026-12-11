@@ -1,0 +1,1376 @@
+<!doctype html>
+<html lang="lt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Šeimos užduotys</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --cream: #fff6e5;
+        --cream-2: #ffedd0;
+        --card: #ffffff;
+        --ink: #23403a;
+        --ink-soft: #5d7a72;
+        --teal: #0da678;
+        --teal-dark: #07805c;
+        --teal-soft: #d9f5ea;
+        --orange: #ff8a3d;
+        --orange-dark: #e56f1d;
+        --orange-soft: #ffe8d6;
+        --yellow: #ffc93c;
+        --yellow-soft: #fff3cf;
+        --red: #ef5b5b;
+        --red-soft: #ffe3e3;
+        --line: #f0e2c8;
+        --shadow: 0 6px 18px rgba(120, 84, 20, 0.10);
+        --shadow-big: 0 12px 30px rgba(120, 84, 20, 0.16);
+        --radius: 22px;
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background:
+          radial-gradient(560px 300px at 110% -60px, #ffe3ae 0%, transparent 60%),
+          radial-gradient(520px 320px at -20% 8%, #cdeedd 0%, transparent 55%),
+          var(--cream);
+        color: var(--ink);
+        font-size: 17px;
+        line-height: 1.45;
+        min-height: 100dvh;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      h1, h2, h3, .chunky { font-family: "Baloo 2", "Nunito", system-ui, sans-serif; }
+      button, input, select, textarea { font: inherit; color: inherit; }
+      button { cursor: pointer; border: none; background: none; min-height: 44px; }
+      input, select, textarea { min-height: 48px; }
+
+      .wrap { max-width: 580px; margin: 0 auto; padding: 18px 16px 120px; }
+      .wrap.no-tabs { padding-bottom: 40px; }
+
+      /* ---------- demo banner / sync ---------- */
+      .demo-banner {
+        position: sticky; top: 0; z-index: 40;
+        background: #23403a; color: #ffe9bd;
+        text-align: center; font-weight: 800; font-size: 13.5px;
+        padding: 8px 14px;
+      }
+      .sync-pill {
+        position: fixed; top: 12px; right: 12px; z-index: 90;
+        background: rgba(35, 64, 58, 0.92); color: #fff;
+        font-size: 13px; font-weight: 800;
+        padding: 7px 14px; border-radius: 999px;
+        opacity: 0; transform: translateY(-8px); pointer-events: none;
+        transition: opacity .2s, transform .2s;
+      }
+      .sync-pill.show { opacity: 1; transform: none; }
+      .sync-pill .spin { display: inline-block; animation: spin 1s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      /* ---------- generic bits ---------- */
+      .card {
+        background: var(--card); border-radius: var(--radius);
+        box-shadow: var(--shadow); padding: 18px; margin-bottom: 14px;
+      }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 17px;
+        border-radius: 999px; padding: 12px 24px; min-height: 52px;
+        transition: transform .08s, filter .15s;
+        box-shadow: 0 4px 0 rgba(0,0,0,0.12);
+      }
+      .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.12); }
+      .btn:disabled { opacity: .45; cursor: default; transform: none; }
+      .btn-green { background: linear-gradient(180deg, #17c184, var(--teal)); color: #fff; }
+      .btn-orange { background: linear-gradient(180deg, #ffa25e, var(--orange)); color: #fff; }
+      .btn-soft { background: var(--teal-soft); color: var(--teal-dark); box-shadow: none; }
+      .btn-ghost { background: #f4ecdb; color: var(--ink-soft); box-shadow: none; }
+      .btn-danger-soft { background: var(--red-soft); color: #c93a3a; box-shadow: none; }
+      .btn-block { width: 100%; }
+      .btn-big { font-size: 21px; min-height: 62px; padding: 14px 30px; }
+      .icon-btn {
+        width: 44px; height: 44px; min-height: 44px; border-radius: 50%;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: #f4ecdb; font-size: 19px; flex: none;
+      }
+      .field { margin-bottom: 14px; }
+      .field label { display: block; font-weight: 900; font-size: 14.5px; margin-bottom: 6px; color: var(--ink-soft); }
+      .field input, .field select, .field textarea {
+        width: 100%; border: 2.5px solid var(--line); border-radius: 16px;
+        padding: 12px 16px; background: #fffdf7; font-weight: 700; font-size: 17px;
+        outline: none;
+      }
+      .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--teal); }
+      .field textarea { min-height: 76px; resize: vertical; }
+      .error-box {
+        background: var(--red-soft); color: #b32e2e; font-weight: 800;
+        border-radius: 16px; padding: 12px 16px; margin-bottom: 14px; text-align: center;
+      }
+      .section-title {
+        font-size: 23px; font-weight: 800; margin: 26px 4px 12px;
+        display: flex; align-items: center; gap: 10px;
+      }
+      .section-title:first-child { margin-top: 6px; }
+      .empty {
+        text-align: center; color: var(--ink-soft); font-weight: 700;
+        padding: 26px 18px; background: rgba(255,255,255,.65);
+        border: 2.5px dashed var(--line); border-radius: var(--radius); margin-bottom: 14px;
+      }
+      .empty .big { font-size: 40px; display: block; margin-bottom: 6px; }
+      .star-badge {
+        display: inline-flex; align-items: center; gap: 4px; flex: none;
+        background: linear-gradient(180deg, #ffd964, var(--yellow));
+        color: #7a5200; font-family: "Baloo 2", sans-serif; font-weight: 800;
+        font-size: 17px; padding: 5px 14px; border-radius: 999px;
+        box-shadow: 0 3px 0 rgba(180, 130, 0, .35);
+      }
+      .chip {
+        width: 62px; height: 62px; border-radius: 50%; flex: none;
+        display: flex; align-items: center; justify-content: center; font-size: 32px;
+      }
+      .chip-sm { width: 50px; height: 50px; font-size: 26px; }
+
+      /* ---------- login / setup ---------- */
+      .auth { max-width: 440px; margin: 0 auto; padding: 34px 18px 50px; text-align: center; }
+      .logo-badge {
+        width: 104px; height: 104px; margin: 8px auto 14px; border-radius: 34px;
+        background: linear-gradient(145deg, #17c184, #0a8a68);
+        display: flex; align-items: center; justify-content: center; font-size: 56px;
+        box-shadow: var(--shadow-big); transform: rotate(-4deg);
+      }
+      .auth h1 { font-size: 36px; margin: 0 0 4px; font-weight: 800; }
+      .auth .sub { color: var(--ink-soft); font-weight: 700; margin: 0 0 24px; }
+      .auth .card { text-align: left; padding: 22px; }
+      .code-input {
+        text-align: center; font-size: 30px !important; letter-spacing: 6px;
+        font-family: "Baloo 2", sans-serif; font-weight: 800;
+      }
+      .hint { font-size: 14px; color: var(--ink-soft); font-weight: 700; margin-top: 10px; text-align: center; }
+
+      /* ---------- headers ---------- */
+      .topbar { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+      .avatar-ring {
+        width: 68px; height: 68px; border-radius: 50%; flex: none; padding: 4px;
+        background: conic-gradient(from 20deg, var(--yellow), var(--orange), #ff6b9d, #7c6cf0, #2fb8d8, var(--teal), var(--yellow));
+      }
+      .avatar-ring .inner {
+        width: 100%; height: 100%; border-radius: 50%; background: #fff;
+        display: flex; align-items: center; justify-content: center; font-size: 38px;
+      }
+      .avatar-ring.big { width: 92px; height: 92px; }
+      .avatar-ring.big .inner { font-size: 52px; }
+      .topbar .who { flex: 1; min-width: 0; }
+      .topbar .name { font-family: "Baloo 2", sans-serif; font-size: 27px; font-weight: 800; line-height: 1.1; }
+      .topbar .role { color: var(--ink-soft); font-weight: 800; font-size: 14px; }
+
+      .points-hero {
+        background: linear-gradient(140deg, #0fb587, #07805c);
+        border-radius: 28px; color: #fff; padding: 20px 22px;
+        box-shadow: var(--shadow-big); margin-bottom: 16px; position: relative; overflow: hidden;
+      }
+      .points-hero::after {
+        content: "⭐"; position: absolute; right: -14px; top: -26px;
+        font-size: 130px; opacity: .16; transform: rotate(18deg);
+      }
+      .points-hero .label { font-weight: 900; font-size: 14.5px; letter-spacing: .4px; opacity: .9; text-transform: uppercase; }
+      .points-hero .amount { font-family: "Baloo 2", sans-serif; font-size: 58px; font-weight: 800; line-height: 1.05; }
+      .points-hero .amount .star { font-size: 44px; }
+      .hero-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; position: relative; z-index: 1; }
+      .hero-stat {
+        background: rgba(255,255,255,.2); border-radius: 999px;
+        padding: 6px 14px; font-weight: 900; font-size: 15px;
+      }
+      .progress-track {
+        height: 16px; border-radius: 999px; background: rgba(255,255,255,.28);
+        margin-top: 14px; overflow: hidden; position: relative; z-index: 1;
+      }
+      .progress-fill {
+        height: 100%; border-radius: 999px;
+        background: linear-gradient(90deg, #ffd964, var(--orange));
+        transition: width .5s ease; min-width: 0;
+      }
+      .progress-label { font-weight: 900; font-size: 14.5px; margin-top: 7px; position: relative; z-index: 1; }
+
+      /* ---------- task / reward cards ---------- */
+      .item-card {
+        background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+        padding: 16px; margin-bottom: 12px; position: relative;
+      }
+      .item-row { display: flex; align-items: center; gap: 14px; }
+      .item-main { flex: 1; min-width: 0; }
+      .item-title { font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+      .item-desc { color: var(--ink-soft); font-weight: 700; font-size: 15px; margin-top: 2px; overflow-wrap: anywhere; }
+      .item-meta { color: var(--ink-soft); font-weight: 800; font-size: 13.5px; margin-top: 4px; }
+      .item-actions { display: flex; gap: 10px; margin-top: 14px; }
+      .item-actions .btn { flex: 1; }
+      .status-pill {
+        display: inline-flex; align-items: center; gap: 5px;
+        font-size: 13px; font-weight: 900; padding: 4px 12px; border-radius: 999px; margin-top: 6px;
+      }
+      .status-available { background: var(--teal-soft); color: var(--teal-dark); }
+      .status-pending { background: var(--yellow-soft); color: #96690a; }
+      .status-done { background: #e8e4f7; color: #5a4bb3; }
+      .approval-card { border: 3px solid var(--yellow); background: #fffdf4; }
+      .muted-card { opacity: .78; }
+      .stamp {
+        position: absolute; right: 14px; top: 12px; transform: rotate(10deg);
+        font-size: 34px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.18));
+      }
+      .pending-note {
+        margin-top: 14px; text-align: center; font-family: "Baloo 2", sans-serif;
+        font-weight: 700; font-size: 19px; color: #96690a;
+        background: var(--yellow-soft); border-radius: 999px; padding: 13px 16px;
+      }
+      .done-note {
+        margin-top: 14px; text-align: center; font-family: "Baloo 2", sans-serif;
+        font-weight: 700; font-size: 19px; color: var(--teal-dark);
+        background: var(--teal-soft); border-radius: 999px; padding: 13px 16px;
+      }
+      .reward-progress { height: 12px; border-radius: 999px; background: #f4ecdb; overflow: hidden; margin-top: 12px; }
+      .reward-progress > div { height: 100%; background: linear-gradient(90deg, #ffd964, var(--orange)); border-radius: 999px; transition: width .5s; }
+      .need-note { font-weight: 900; color: var(--orange-dark); font-size: 15px; margin-top: 7px; }
+      .mini-actions { display: flex; gap: 6px; flex: none; }
+      .mini-actions .icon-btn { width: 42px; height: 42px; min-height: 42px; font-size: 17px; }
+
+      .badge-count {
+        background: var(--red); color: #fff; font-size: 13px; font-weight: 900;
+        min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+
+      /* ---------- history ---------- */
+      .hist-row {
+        display: flex; align-items: center; gap: 12px;
+        background: var(--card); border-radius: 18px; box-shadow: var(--shadow);
+        padding: 13px 16px; margin-bottom: 9px;
+      }
+      .hist-delta {
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 18px;
+        padding: 4px 13px; border-radius: 999px; flex: none; min-width: 64px; text-align: center;
+      }
+      .hist-plus { background: var(--teal-soft); color: var(--teal-dark); }
+      .hist-minus { background: var(--orange-soft); color: var(--orange-dark); }
+      .hist-text { flex: 1; font-weight: 800; overflow-wrap: anywhere; }
+      .hist-date { color: var(--ink-soft); font-weight: 800; font-size: 13.5px; flex: none; }
+
+      /* ---------- manual points ---------- */
+      .manual-grid { display: flex; gap: 10px; }
+      .manual-grid .field { flex: 1; margin-bottom: 0; }
+      .manual-amount { flex: 0 0 118px !important; }
+
+      /* ---------- emoji picker ---------- */
+      .emoji-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+      .emoji-opt {
+        width: 54px; height: 54px; min-height: 54px; border-radius: 18px; font-size: 29px;
+        background: #fff8ea; border: 3px solid transparent;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      .emoji-opt.selected { border-color: var(--teal); background: var(--teal-soft); transform: scale(1.06); }
+
+      /* ---------- bottom tabs ---------- */
+      .tabbar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+        background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(8px);
+        border-top: 2px solid var(--line);
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .tabbar-inner { max-width: 580px; margin: 0 auto; display: flex; }
+      .tab-btn {
+        flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px;
+        padding: 9px 4px 8px; min-height: 64px; position: relative;
+        font-weight: 900; font-size: 13.5px; color: var(--ink-soft); border-radius: 0;
+      }
+      .tab-btn .tab-emoji { font-size: 25px; line-height: 1.15; filter: grayscale(.55); opacity: .75; }
+      .tab-btn.active { color: var(--teal-dark); }
+      .tab-btn.active .tab-emoji { filter: none; opacity: 1; transform: translateY(-2px) scale(1.12); }
+      .tab-btn .badge-count { position: absolute; top: 5px; right: calc(50% - 30px); }
+
+      /* ---------- modal sheet ---------- */
+      .modal-backdrop {
+        position: fixed; inset: 0; z-index: 80; background: rgba(35, 48, 44, .48);
+        display: flex; align-items: flex-end; justify-content: center;
+      }
+      .modal-sheet {
+        background: var(--cream); width: 100%; max-width: 580px; max-height: 92dvh; overflow-y: auto;
+        border-radius: 28px 28px 0 0; padding: 22px 20px calc(22px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        animation: sheet-up .22s ease;
+      }
+      @keyframes sheet-up { from { transform: translateY(36px); opacity: .4; } }
+      .modal-sheet h2 { margin: 0 0 16px; font-size: 26px; font-weight: 800; }
+      @media (min-width: 640px) {
+        .modal-backdrop { align-items: center; padding: 20px; }
+        .modal-sheet { border-radius: 28px; }
+      }
+
+      /* ---------- toast ---------- */
+      .toast {
+        position: fixed; left: 50%; bottom: calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translate(-50%, 16px); z-index: 95;
+        background: #23403a; color: #fff; font-weight: 900; font-size: 16px;
+        padding: 13px 22px; border-radius: 999px; box-shadow: var(--shadow-big);
+        opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+        max-width: calc(100vw - 32px); text-align: center;
+      }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+      /* ---------- celebration ---------- */
+      .celebrate {
+        position: fixed; inset: 0; z-index: 100; overflow: hidden;
+        background: rgba(35, 48, 44, .45);
+        display: flex; align-items: center; justify-content: center; padding: 22px;
+      }
+      .celebrate-box {
+        background: #fff; border-radius: 32px; padding: 34px 28px; text-align: center;
+        max-width: 400px; width: 100%; box-shadow: var(--shadow-big); position: relative; z-index: 2;
+        animation: pop .35s cubic-bezier(.2, 1.6, .4, 1);
+      }
+      @keyframes pop { from { transform: scale(.7); opacity: 0; } }
+      .celebrate-box .big-emoji { font-size: 74px; display: block; }
+      .celebrate-box h2 { font-size: 32px; margin: 8px 0 4px; font-weight: 800; }
+      .celebrate-box p { font-weight: 800; color: var(--ink-soft); margin: 0 0 20px; font-size: 18px; }
+      .confetti-piece {
+        position: absolute; top: -40px; z-index: 1; pointer-events: none;
+        animation: fall linear forwards;
+      }
+      @keyframes fall {
+        to { transform: translateY(112dvh) rotate(680deg); opacity: .25; }
+      }
+      .loading { text-align: center; padding: 90px 20px; font-weight: 900; color: var(--ink-soft); font-size: 19px; }
+      .loading .big { font-size: 56px; display: block; margin-bottom: 10px; animation: bob 1s ease-in-out infinite alternate; }
+      @keyframes bob { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-12px) rotate(5deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .confetti-piece, .loading .big, .sync-pill .spin { animation: none; }
+        .celebrate-box, .modal-sheet { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="demoBanner"></div>
+    <div id="syncPill" class="sync-pill"><span class="spin">⟳</span> sinchronizuojama…</div>
+    <main id="app"><div class="loading"><span class="big">⭐</span>Kraunama…</div></main>
+    <div id="modalRoot"></div>
+    <div id="celebrateRoot"></div>
+    <div id="toast" class="toast" role="status"></div>
+
+    <script>
+      /* ================================================================
+         BACKEND CONFIG — fill these two in to connect the shared
+         Supabase backend. While SUPABASE_URL is empty the app runs in
+         demo mode (data only on this phone, via localStorage).
+         ================================================================ */
+      const SUPABASE_URL = "https://dqpkuhxfgdpocahwhcmc.supabase.co";
+      const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxcGt1aHhmZ2Rwb2NhaHdoY21jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMTU5MzksImV4cCI6MjExMjU5MTkzOX0.A5o65ofsjrjtFdjhpt-fhkUIwDLGL5HL1clORydWPO8";
+      const DEMO = !SUPABASE_URL;
+
+      /* ---------------- constants ---------------- */
+      const LS_CODE = "seimos_uzduotys_code";
+      const LS_DEMO = "seimos_uzduotys_demo";
+      const LS_SEEN = "seimos_uzduotys_seen";
+      const TASK_EMOJIS = ["🧹","🗑️","📚","🌸","🍽️","🛏️","🐶","🚿","👕","🧺","✏️","🎒","⚽","🌱","🧽","🪥"];
+      const REWARD_EMOJIS = ["🎮","🍿","🍦","🎬","🍕","🚲","🎁","🍫","🏊","🎨","🧸","📱"];
+      const AVATARS = ["🦖","🦁","🐯","🐼","🦊","🐸","🦉","👾","🤖","🦄","🐶","🚀"];
+      const CHIP_COLORS = ["#ffe3ae","#cdeedd","#ffd9e2","#dcd4ff","#c9ecf7","#ffe8d6","#e2f2c4","#fde2f3"];
+      const REPEAT_LABELS = { once: "Vienkartinė", daily: "Kasdien", weekly: "Kas savaitę" };
+
+      /* ---------------- app state ---------------- */
+      let myCode = null;        // code this phone logged in with
+      let myRole = null;        // "parent" | "child"
+      let state = null;         // shared state document
+      let version = 0;          // server version for optimistic save
+      let activeTab = "tasks";  // tasks | rewards | history | settings
+      let saving = false;
+      let saveQueued = false;
+      let modalEmoji = null;
+
+      /* ---------------- helpers ---------------- */
+      const $ = (sel) => document.querySelector(sel);
+      const esc = (s) => String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      function todayStr(d) {
+        d = d || new Date();
+        const p = (n) => String(n).padStart(2, "0");
+        return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+      }
+      function mondayStr() {
+        const d = new Date();
+        const day = (d.getDay() + 6) % 7; // Mon=0
+        d.setDate(d.getDate() - day);
+        return todayStr(d);
+      }
+      function fmtDate(s) {
+        if (!s) return "";
+        const parts = s.split("-").map(Number);
+        const d = new Date(parts[0], parts[1] - 1, parts[2]);
+        if (s === todayStr()) return "šiandien";
+        const y = new Date(); y.setDate(y.getDate() - 1);
+        if (s === todayStr(y)) return "vakar";
+        try { return d.toLocaleDateString("lt-LT", { month: "short", day: "numeric" }); }
+        catch (e) { return s; }
+      }
+      function chipColor(id) {
+        let h = 0; const s = String(id || "");
+        for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+        return CHIP_COLORS[h % CHIP_COLORS.length];
+      }
+      let toastTimer = null;
+      function toast(msg) {
+        const el = $("#toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
+      }
+      function setSyncing(on) { $("#syncPill").classList.toggle("show", !!on); }
+
+      function seedState(childName, avatar) {
+        const t = (title, points, repeat, emoji) =>
+          ({ id: uid() + title.length, title, desc: "", points, repeat, emoji, status: "available", doneDate: null });
+        const r = (title, cost, emoji) => ({ id: uid() + title.length, title, cost, emoji });
+        return {
+          childName: childName || "Majus",
+          avatar: avatar || "🦖",
+          points: 0,
+          tasks: [
+            t("Susitvarkyti kambarį", 10, "daily", "🧹"),
+            t("Išnešti šiukšles", 5, "daily", "🗑️"),
+            t("Padaryti namų darbus", 15, "daily", "📚"),
+            t("Palaistyti gėles", 5, "weekly", "🌸")
+          ],
+          rewards: [
+            r("30 min žaidimų", 50, "🎮"),
+            r("Filmas vakare", 80, "🍿"),
+            r("Ledas", 30, "🍦")
+          ],
+          redemptions: [],
+          history: []
+        };
+      }
+      function normalizeState(s) {
+        s = s || {};
+        if (typeof s.childName !== "string" || !s.childName) s.childName = "Majus";
+        if (!s.avatar) s.avatar = "🦖";
+        if (typeof s.points !== "number") s.points = 0;
+        ["tasks", "rewards", "redemptions", "history"].forEach((k) => { if (!Array.isArray(s[k])) s[k] = []; });
+        return s;
+      }
+
+      /* ---------------- backend / demo API ----------------
+         Four RPC functions. In demo mode the same contract is served
+         from localStorage so every screen behaves identically. */
+      function demoRecord() {
+        try { return JSON.parse(localStorage.getItem(LS_DEMO) || "null"); } catch (e) { return null; }
+      }
+      function demoSave(rec) { localStorage.setItem(LS_DEMO, JSON.stringify(rec)); }
+      function demoRpc(fn, p) {
+        const rec = demoRecord();
+        if (fn === "get_state") {
+          if (!rec) return { setup: true };
+          if (p.p_code === rec.parent) return { role: "parent", state: rec.state, version: rec.version };
+          if (p.p_code === rec.child) return { role: "child", state: rec.state, version: rec.version };
+          return { error: "bad_code" };
+        }
+        if (fn === "setup_codes") {
+          if (rec) return { error: "already_setup" };
+          demoSave({ parent: p.p_parent, child: p.p_child, state: p.p_state, version: 1 });
+          return { ok: true };
+        }
+        if (fn === "save_state") {
+          if (!rec || (p.p_code !== rec.parent && p.p_code !== rec.child)) return { error: "bad_code" };
+          if (p.p_version !== rec.version) return { error: "conflict", state: rec.state, version: rec.version };
+          rec.state = p.p_state; rec.version += 1; demoSave(rec);
+          return { ok: true, version: rec.version };
+        }
+        if (fn === "change_codes") {
+          if (!rec || p.p_code !== rec.parent) return { error: "bad_code" };
+          rec.parent = p.p_parent; rec.child = p.p_child; demoSave(rec);
+          return { ok: true };
+        }
+        return { error: "unknown" };
+      }
+      async function rpc(fn, params) {
+        if (DEMO) return demoRpc(fn, params);
+        const res = await fetch(SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {
+          method: "POST",
+          headers: {
+            "apikey": SUPABASE_ANON_KEY,
+            "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(params)
+        });
+        if (!res.ok) throw new Error("http_" + res.status);
+        return res.json();
+      }
+
+      /* ---------------- persistence / sync ---------------- */
+      async function persist() {
+        if (saving) { saveQueued = true; return; }
+        saving = true; setSyncing(true);
+        try {
+          do {
+            saveQueued = false;
+            const res = await rpc("save_state", { p_code: myCode, p_state: state, p_version: version });
+            if (res && res.ok) {
+              version = res.version;
+            } else if (res && res.error === "conflict") {
+              state = normalizeState(res.state); version = res.version;
+              render();
+              toast("Duomenys atnaujinti iš kito telefono");
+            } else if (res && res.error === "bad_code") {
+              toast("Kodas nebegalioja — prisijunk iš naujo");
+              logout();
+              return;
+            }
+          } while (saveQueued);
+        } catch (e) {
+          toast("Nepavyko išsaugoti — patikrink internetą");
+        } finally {
+          saving = false; setSyncing(false);
+        }
+      }
+      function mutate(fn) { fn(state); render(); persist(); }
+
+      async function refresh() {
+        if (DEMO || !myCode || saving) return;
+        if ($("#modalRoot").firstChild) return;               // don't wipe an open form
+        const ae = document.activeElement;
+        if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
+        try {
+          const res = await rpc("get_state", { p_code: myCode });
+          if (res && res.state && res.version !== version) {
+            state = normalizeState(res.state); version = res.version;
+            render();
+            checkCelebration();
+          }
+        } catch (e) { /* silent — next cycle retries */ }
+      }
+      setInterval(refresh, 15000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+      window.addEventListener("focus", refresh);
+
+      /* ---------------- domain logic ---------------- */
+      // Child visibility: available & pending always; done reappears per repeat rule.
+      function childTaskState(t) {
+        if (t.status === "pending") return "pending";
+        if (t.status === "available") return "available";
+        // done
+        if (t.repeat === "daily" && t.doneDate && t.doneDate < todayStr()) return "available";
+        if (t.repeat === "weekly" && t.doneDate && t.doneDate < mondayStr()) return "available";
+        return "done";
+      }
+      function doneThisPeriod(t) {
+        if (t.status !== "done") return false;
+        if (t.repeat === "daily") return t.doneDate === todayStr();
+        if (t.repeat === "weekly") return t.doneDate && t.doneDate >= mondayStr();
+        return t.doneDate === todayStr(); // once: celebrate it the day it was done
+      }
+      function doneTodayCount() {
+        return state.tasks.filter((t) => t.status === "done" && t.doneDate === todayStr()).length;
+      }
+      function streakDays() {
+        const days = new Set(
+          state.history
+            .filter((h) => h.delta > 0 && (h.kind === "task" || !h.kind))
+            .map((h) => h.date)
+        );
+        let streak = 0;
+        const d = new Date();
+        if (!days.has(todayStr(d))) d.setDate(d.getDate() - 1); // today not done yet — streak still alive
+        while (days.has(todayStr(d))) { streak++; d.setDate(d.getDate() - 1); }
+        return streak;
+      }
+      function pendingCount() {
+        return state.tasks.filter((t) => t.status === "pending").length +
+               state.redemptions.filter((r) => r.status === "pending").length;
+      }
+      function addHistory(s, text, delta, kind) {
+        s.history.unshift({ id: uid(), text, delta, date: todayStr(), kind: kind || "task" });
+      }
+
+      /* ---------------- celebration ---------------- */
+      function checkCelebration() {
+        if (myRole !== "child" || !state) return;
+        const approvedIds = state.redemptions.filter((r) => r.status === "approved").map((r) => r.id);
+        let seen = null;
+        try { seen = JSON.parse(localStorage.getItem(LS_SEEN) || "null"); } catch (e) {}
+        const now = { points: state.points, approvedIds };
+        localStorage.setItem(LS_SEEN, JSON.stringify(now));
+        if (!seen) return; // first visit — set baseline, no party yet
+        const gained = state.points - (seen.points || 0);
+        const newRewards = state.redemptions.filter(
+          (r) => r.status === "approved" && !(seen.approvedIds || []).includes(r.id)
+        );
+        if (newRewards.length) {
+          showCelebration("🎁", "Apdovanojimas tavo!",
+            "„" + newRewards[0].rewardTitle + "“ — smagaus laiko, " + state.childName + "!");
+        } else if (gained > 0) {
+          showCelebration("⭐", "Šaunuolis, " + state.childName + "!",
+            "Gavai +" + gained + " ⭐ už atliktas užduotis!");
+        }
+      }
+      function showCelebration(emoji, title, text) {
+        const pieces = ["⭐","🎉","🟠","🟢","🟡","🔵","🩷","✨"];
+        let confetti = "";
+        for (let i = 0; i < 42; i++) {
+          const left = Math.random() * 90;
+          const size = 14 + Math.random() * 20;
+          const dur = 2.4 + Math.random() * 2.2;
+          const delay = Math.random() * 0.9;
+          confetti += '<span class="confetti-piece" style="left:' + left + '%;font-size:' + size +
+            'px;animation-duration:' + dur + 's;animation-delay:' + delay + 's">' +
+            pieces[i % pieces.length] + "</span>";
+        }
+        $("#celebrateRoot").innerHTML =
+          '<div class="celebrate">' + confetti +
+            '<div class="celebrate-box">' +
+              '<span class="big-emoji">' + emoji + "</span>" +
+              "<h2>" + esc(title) + "</h2><p>" + esc(text) + "</p>" +
+              '<button class="btn btn-orange btn-big btn-block" data-action="celebrate-close">Valio! 🎉</button>' +
+            "</div></div>";
+      }
+
+      /* ---------------- modal helpers ---------------- */
+      function openModal(html) {
+        $("#modalRoot").innerHTML =
+          '<div class="modal-backdrop" data-action="modal-backdrop"><div class="modal-sheet">' + html + "</div></div>";
+      }
+      function closeModal() { $("#modalRoot").innerHTML = ""; modalEmoji = null; }
+      function emojiPickerHtml(emojis, selected) {
+        return '<div class="emoji-grid">' + emojis.map((e) =>
+          '<button type="button" class="emoji-opt' + (e === selected ? " selected" : "") +
+          '" data-action="emoji-pick" data-emoji="' + e + '" aria-label="' + e + '">' + e + "</button>"
+        ).join("") + "</div>";
+      }
+      function confirmModal(title, text, confirmLabel, onConfirm) {
+        openModal(
+          "<h2>" + esc(title) + "</h2><p style='font-weight:700;color:var(--ink-soft);margin-top:-6px'>" + esc(text) + "</p>" +
+          '<div class="item-actions">' +
+            '<button class="btn btn-ghost" data-action="modal-close">Atšaukti</button>' +
+            '<button class="btn btn-orange" id="confirmYes">' + esc(confirmLabel) + "</button>" +
+          "</div>"
+        );
+        $("#confirmYes").addEventListener("click", () => { closeModal(); onConfirm(); });
+      }
+
+      /* ================================================================
+         SCREENS
+         ================================================================ */
+      function render() {
+        $("#demoBanner").innerHTML = DEMO
+          ? '<div class="demo-banner">🧪 Demo režimas — duomenys tik šiame telefone</div>' : "";
+        if (!myRole || !state) return; // auth screens render themselves
+        if (myRole === "parent") renderParent(); else renderChild();
+      }
+
+      /* ---------- login ---------- */
+      function renderLogin(errorMsg) {
+        $("#demoBanner").innerHTML = DEMO
+          ? '<div class="demo-banner">🧪 Demo režimas — duomenys tik šiame telefone</div>' : "";
+        $("#app").innerHTML =
+          '<div class="auth">' +
+            '<div class="logo-badge">⭐</div>' +
+            "<h1>Šeimos užduotys</h1>" +
+            '<p class="sub">Atlik užduotis, rink taškus, gauk apdovanojimus!</p>' +
+            '<div class="card">' +
+              (errorMsg ? '<div class="error-box">' + esc(errorMsg) + "</div>" : "") +
+              '<form id="loginForm">' +
+                '<div class="field"><label for="codeInput">Tavo kodas</label>' +
+                '<input id="codeInput" class="code-input" type="text" inputmode="text" autocomplete="off" ' +
+                'autocapitalize="off" placeholder="••••" maxlength="24" /></div>' +
+                '<button class="btn btn-green btn-big btn-block" type="submit" id="loginBtn">Prisijungti 🚀</button>' +
+              "</form>" +
+              '<p class="hint">Kodą tau duos tėtis arba mama.</p>' +
+            "</div>" +
+          "</div>";
+        $("#loginForm").addEventListener("submit", async (ev) => {
+          ev.preventDefault();
+          const code = $("#codeInput").value.trim();
+          if (!code) { renderLogin("Įvesk kodą"); return; }
+          const btn = $("#loginBtn"); btn.disabled = true; btn.textContent = "Jungiamasi…";
+          try {
+            const res = await rpc("get_state", { p_code: code });
+            if (res && res.setup) { renderSetup(); return; }
+            if (res && res.error === "bad_code") { renderLogin("Neteisingas kodas 🙈 Bandyk dar kartą."); return; }
+            enterApp(code, res);
+          } catch (e) {
+            renderLogin("Nepavyko prisijungti. Patikrink internetą ir bandyk dar kartą.");
+          }
+        });
+        setTimeout(() => { const i = $("#codeInput"); if (i) i.focus(); }, 60);
+      }
+
+      /* ---------- first-run setup ---------- */
+      function renderSetup(errorMsg, keep) {
+        keep = keep || {};
+        modalEmoji = keep.avatar || "🦖";
+        $("#demoBanner").innerHTML = DEMO
+          ? '<div class="demo-banner">🧪 Demo režimas — duomenys tik šiame telefone</div>' : "";
+        $("#app").innerHTML =
+          '<div class="auth">' +
+            '<div class="logo-badge">⭐</div>' +
+            "<h1>Sveiki atvykę!</h1>" +
+            '<p class="sub">Sukurkite kodus šeimai — vienas tėvams, vienas vaikui.</p>' +
+            '<div class="card">' +
+              (errorMsg ? '<div class="error-box">' + esc(errorMsg) + "</div>" : "") +
+              '<form id="setupForm">' +
+                '<div class="field"><label for="setupName">Vaiko vardas</label>' +
+                '<input id="setupName" type="text" value="' + esc(keep.name || "Majus") + '" maxlength="24" /></div>' +
+                '<div class="field"><label>Vaiko avataras</label><div id="setupAvatars">' +
+                  emojiPickerHtml(AVATARS, modalEmoji) + "</div></div>" +
+                '<div class="field"><label for="setupParent">Tėvų kodas (Edgarui ir Verai)</label>' +
+                '<input id="setupParent" type="text" autocomplete="off" autocapitalize="off" placeholder="pvz. 1234" maxlength="24" /></div>' +
+                '<div class="field"><label for="setupChild">Vaiko kodas</label>' +
+                '<input id="setupChild" type="text" autocomplete="off" autocapitalize="off" placeholder="pvz. 7777" maxlength="24" /></div>' +
+                '<button class="btn btn-green btn-big btn-block" type="submit" id="setupBtn">Pradėti 🎉</button>' +
+              "</form>" +
+              '<p class="hint">Vaiko kodą duokite Majui — su juo jis prisijungs savo telefone. ' +
+              "Tėvų kodą žinokite tik jūs.</p>" +
+            "</div>" +
+          "</div>";
+        $("#setupForm").addEventListener("submit", async (ev) => {
+          ev.preventDefault();
+          const name = $("#setupName").value.trim() || "Majus";
+          const parent = $("#setupParent").value.trim();
+          const child = $("#setupChild").value.trim();
+          const avatar = modalEmoji || "🦖";
+          if (parent.length < 4 || child.length < 4)
+            return renderSetup("Kodai turi būti bent 4 simbolių.", { name, avatar });
+          if (parent === child)
+            return renderSetup("Tėvų ir vaiko kodai turi skirtis.", { name, avatar });
+          const btn = $("#setupBtn"); btn.disabled = true; btn.textContent = "Kuriama…";
+          try {
+            const res = await rpc("setup_codes", {
+              p_parent: parent, p_child: child, p_state: seedState(name, avatar)
+            });
+            if (res && res.error === "already_setup") { renderLogin("Šeima jau sukurta — prisijunk su savo kodu."); return; }
+            const login = await rpc("get_state", { p_code: parent });
+            enterApp(parent, login);
+            toast("Šeima sukurta! 🎉");
+          } catch (e) {
+            renderSetup("Nepavyko sukurti. Patikrink internetą ir bandyk dar kartą.", { name, avatar });
+          }
+        });
+      }
+
+      function enterApp(code, res) {
+        myCode = code;
+        myRole = res.role;
+        state = normalizeState(res.state);
+        version = res.version || 0;
+        activeTab = "tasks";
+        localStorage.setItem(LS_CODE, code);
+        render();
+        checkCelebration();
+      }
+      function logout() {
+        myCode = null; myRole = null; state = null; version = 0;
+        localStorage.removeItem(LS_CODE);
+        closeModal();
+        renderLogin();
+      }
+
+      /* ---------- shared fragments ---------- */
+      function tabbarHtml(tabs) {
+        return '<nav class="tabbar"><div class="tabbar-inner">' + tabs.map((t) =>
+          '<button class="tab-btn' + (activeTab === t.id ? " active" : "") + '" data-action="tab" data-tab="' + t.id + '">' +
+            '<span class="tab-emoji">' + t.emoji + "</span>" + esc(t.label) +
+            (t.badge ? '<span class="badge-count">' + t.badge + "</span>" : "") +
+          "</button>"
+        ).join("") + "</div></nav>";
+      }
+      function historyHtml(list, limit) {
+        const items = limit ? list.slice(0, limit) : list;
+        if (!items.length)
+          return '<div class="empty"><span class="big">🌱</span>Dar tuščia — pirmi taškai jau pakeliui!</div>';
+        return items.map((h) =>
+          '<div class="hist-row">' +
+            '<span class="hist-delta ' + (h.delta >= 0 ? "hist-plus" : "hist-minus") + '">' +
+              (h.delta >= 0 ? "+" : "") + h.delta + " ⭐</span>" +
+            '<span class="hist-text">' + esc(h.text) + "</span>" +
+            '<span class="hist-date">' + esc(fmtDate(h.date)) + "</span>" +
+          "</div>"
+        ).join("");
+      }
+      function statusPill(t) {
+        const s = childTaskState(t);
+        if (s === "pending") return '<span class="status-pill status-pending">⏳ Laukia patvirtinimo</span>';
+        if (s === "done") return '<span class="status-pill status-done">✅ Atlikta' +
+          (t.doneDate ? " · " + esc(fmtDate(t.doneDate)) : "") + "</span>";
+        if (t.status === "done") return '<span class="status-pill status-available">🔁 Vėl prieinama</span>';
+        return '<span class="status-pill status-available">🟢 Prieinama</span>';
+      }
+
+      /* ================================================================
+         PARENT VIEW
+         ================================================================ */
+      function renderParent() {
+        const pending = pendingCount();
+        let body = "";
+        body +=
+          '<div class="topbar">' +
+            '<div class="avatar-ring"><div class="inner">' + esc(state.avatar) + "</div></div>" +
+            '<div class="who"><div class="name">' + esc(state.childName) + "</div>" +
+            '<div class="role">Tėvų vaizdas 👨‍👩‍👦</div></div>' +
+            '<span class="star-badge" style="font-size:21px;padding:8px 18px">⭐ ' + state.points + "</span>" +
+          "</div>";
+
+        if (activeTab === "tasks") body += parentTasksTab();
+        else if (activeTab === "rewards") body += parentRewardsTab();
+        else if (activeTab === "history")
+          body += '<h2 class="section-title">📜 Istorija</h2>' + historyHtml(state.history);
+        else if (activeTab === "settings") body += parentSettingsTab();
+
+        $("#app").innerHTML = '<div class="wrap">' + body + "</div>" + tabbarHtml([
+          { id: "tasks", emoji: "🧹", label: "Užduotys", badge: pending || 0 },
+          { id: "rewards", emoji: "🎁", label: "Apdovanojimai" },
+          { id: "history", emoji: "📜", label: "Istorija" },
+          { id: "settings", emoji: "⚙️", label: "Nustatymai" }
+        ]);
+        wireParentForms();
+      }
+
+      function parentTasksTab() {
+        let html = "";
+        const pendingTasks = state.tasks.filter((t) => t.status === "pending");
+        const pendingReds = state.redemptions.filter((r) => r.status === "pending");
+
+        if (pendingTasks.length || pendingReds.length) {
+          html += '<h2 class="section-title">🔔 Laukia patvirtinimo <span class="badge-count">' +
+            (pendingTasks.length + pendingReds.length) + "</span></h2>";
+          html += pendingTasks.map((t) =>
+            '<div class="item-card approval-card"><div class="item-row">' +
+              '<div class="chip" style="background:' + chipColor(t.id) + '">' + esc(t.emoji) + "</div>" +
+              '<div class="item-main"><div class="item-title">' + esc(t.title) + "</div>" +
+              '<div class="item-meta">' + esc(state.childName) + " sako: padariau!</div></div>" +
+              '<span class="star-badge">⭐ ' + t.points + "</span></div>" +
+              '<div class="item-actions">' +
+                '<button class="btn btn-ghost" data-action="reject-task" data-id="' + t.id + '">Atmesti</button>' +
+                '<button class="btn btn-green" data-action="approve-task" data-id="' + t.id + '">Patvirtinti ✅</button>' +
+              "</div></div>"
+          ).join("");
+          html += pendingReds.map((r) =>
+            '<div class="item-card approval-card"><div class="item-row">' +
+              '<div class="chip" style="background:' + chipColor(r.id) + '">🎁</div>' +
+              '<div class="item-main"><div class="item-title">' + esc(r.rewardTitle) + "</div>" +
+              '<div class="item-meta">' + esc(state.childName) + " nori šio apdovanojimo</div></div>" +
+              '<span class="star-badge">⭐ ' + r.cost + "</span></div>" +
+              '<div class="item-actions">' +
+                '<button class="btn btn-ghost" data-action="reject-red" data-id="' + r.id + '">Atmesti</button>' +
+                '<button class="btn btn-orange" data-action="approve-red" data-id="' + r.id + '">Duoti 🎁</button>' +
+              "</div></div>"
+          ).join("");
+        }
+
+        html +=
+          '<h2 class="section-title">⭐ Taškai</h2>' +
+          '<div class="card">' +
+            '<div class="manual-grid">' +
+              '<div class="field manual-amount"><label for="manualAmount">Kiekis</label>' +
+              '<input id="manualAmount" type="number" inputmode="numeric" min="1" max="999" placeholder="5" /></div>' +
+              '<div class="field"><label for="manualReason">Priežastis</label>' +
+              '<input id="manualReason" type="text" maxlength="60" placeholder="pvz. geras elgesys" /></div>' +
+            "</div>" +
+            '<div class="item-actions">' +
+              '<button class="btn btn-danger-soft" data-action="manual-sub">➖ Atimti taškų</button>' +
+              '<button class="btn btn-soft" data-action="manual-add">➕ Pridėti taškų</button>' +
+            "</div></div>";
+
+        html += '<h2 class="section-title">🧹 Užduotys</h2>';
+        if (!state.tasks.length)
+          html += '<div class="empty"><span class="big">🧹</span>Užduočių dar nėra — sukurk pirmą!</div>';
+        html += state.tasks.map((t) =>
+          '<div class="item-card"><div class="item-row">' +
+            '<div class="chip" style="background:' + chipColor(t.id) + '">' + esc(t.emoji) + "</div>" +
+            '<div class="item-main"><div class="item-title">' + esc(t.title) + "</div>" +
+              (t.desc ? '<div class="item-desc">' + esc(t.desc) + "</div>" : "") +
+              '<div class="item-meta">' + REPEAT_LABELS[t.repeat] + "</div>" + statusPill(t) +
+            "</div>" +
+            '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">' +
+              '<span class="star-badge">⭐ ' + t.points + "</span>" +
+              '<div class="mini-actions">' +
+                (t.status === "done"
+                  ? '<button class="icon-btn" data-action="reset-task" data-id="' + t.id + '" aria-label="Grąžinti užduotį" title="Grąžinti">↩️</button>' : "") +
+                '<button class="icon-btn" data-action="edit-task" data-id="' + t.id + '" aria-label="Redaguoti">✏️</button>' +
+                '<button class="icon-btn" data-action="delete-task" data-id="' + t.id + '" aria-label="Ištrinti">🗑️</button>' +
+              "</div></div>" +
+          "</div></div>"
+        ).join("");
+        html += '<button class="btn btn-green btn-block btn-big" data-action="add-task">➕ Nauja užduotis</button>';
+        return html;
+      }
+
+      function parentRewardsTab() {
+        let html = '<h2 class="section-title">🎁 Apdovanojimai</h2>';
+        if (!state.rewards.length)
+          html += '<div class="empty"><span class="big">🎁</span>Apdovanojimų dar nėra — sukurk pirmą!</div>';
+        html += state.rewards.map((r) =>
+          '<div class="item-card"><div class="item-row">' +
+            '<div class="chip" style="background:' + chipColor(r.id) + '">' + esc(r.emoji) + "</div>" +
+            '<div class="item-main"><div class="item-title">' + esc(r.title) + "</div>" +
+            '<div class="item-meta">' +
+              (state.points >= r.cost ? "✅ " + esc(state.childName) + " jau gali įsigyti"
+                                       : "Dar trūksta " + (r.cost - state.points) + " ⭐") +
+            "</div></div>" +
+            '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">' +
+              '<span class="star-badge">⭐ ' + r.cost + "</span>" +
+              '<div class="mini-actions">' +
+                '<button class="icon-btn" data-action="edit-reward" data-id="' + r.id + '" aria-label="Redaguoti">✏️</button>' +
+                '<button class="icon-btn" data-action="delete-reward" data-id="' + r.id + '" aria-label="Ištrinti">🗑️</button>' +
+              "</div></div>" +
+          "</div></div>"
+        ).join("");
+        html += '<button class="btn btn-orange btn-block btn-big" data-action="add-reward">➕ Naujas apdovanojimas</button>';
+        return html;
+      }
+
+      function parentSettingsTab() {
+        return (
+          '<h2 class="section-title">⚙️ Nustatymai</h2>' +
+          '<div class="card">' +
+            '<div class="field"><label for="setName">Vaiko vardas</label>' +
+            '<input id="setName" type="text" value="' + esc(state.childName) + '" maxlength="24" /></div>' +
+            '<div class="field"><label>Vaiko avataras</label>' +
+            '<div id="settingsAvatars">' + emojiPickerHtml(AVATARS, state.avatar) + "</div></div>" +
+            '<button class="btn btn-green btn-block" data-action="save-profile">Išsaugoti</button>' +
+          "</div>" +
+          '<div class="card">' +
+            '<h3 class="chunky" style="margin:0 0 6px;font-size:21px">🔑 Kodai</h3>' +
+            '<p style="margin:0 0 14px;color:var(--ink-soft);font-weight:700">Įvesk abu naujus kodus. ' +
+            "Vaiko kodą duok vaikui, tėvų — tik sau ir Verai.</p>" +
+            '<div class="field"><label for="newParentCode">Naujas tėvų kodas</label>' +
+            '<input id="newParentCode" type="text" autocomplete="off" autocapitalize="off" maxlength="24" /></div>' +
+            '<div class="field"><label for="newChildCode">Naujas vaiko kodas</label>' +
+            '<input id="newChildCode" type="text" autocomplete="off" autocapitalize="off" maxlength="24" /></div>' +
+            '<button class="btn btn-soft btn-block" data-action="change-codes">Pakeisti kodus</button>' +
+          "</div>" +
+          (DEMO
+            ? '<div class="card"><h3 class="chunky" style="margin:0 0 6px;font-size:21px">🧪 Demo</h3>' +
+              '<p style="margin:0 0 14px;color:var(--ink-soft);font-weight:700">Išvalyti demo duomenis šiame telefone ir pradėti iš naujo.</p>' +
+              '<button class="btn btn-danger-soft btn-block" data-action="demo-reset">Išvalyti demo duomenis</button></div>'
+            : "") +
+          '<button class="btn btn-ghost btn-block btn-big" data-action="logout">Atsijungti 👋</button>'
+        );
+      }
+      function wireParentForms() { /* settings avatar picker uses global delegation */ }
+
+      /* ---------- parent modals ---------- */
+      function taskFormModal(task) {
+        const isEdit = !!task;
+        task = task || { title: "", desc: "", points: 10, repeat: "daily", emoji: "🧹" };
+        modalEmoji = task.emoji;
+        openModal(
+          "<h2>" + (isEdit ? "✏️ Redaguoti užduotį" : "➕ Nauja užduotis") + "</h2>" +
+          '<form id="taskForm">' +
+            '<div class="field"><label for="tfTitle">Pavadinimas</label>' +
+            '<input id="tfTitle" type="text" value="' + esc(task.title) + '" maxlength="60" placeholder="pvz. Susitvarkyti kambarį" /></div>' +
+            '<div class="field"><label for="tfDesc">Aprašymas (nebūtina)</label>' +
+            '<textarea id="tfDesc" maxlength="160" placeholder="Ką tiksliai reikia padaryti?">' + esc(task.desc || "") + "</textarea></div>" +
+            '<div class="manual-grid">' +
+              '<div class="field"><label for="tfPoints">Taškai ⭐</label>' +
+              '<input id="tfPoints" type="number" inputmode="numeric" min="1" max="999" value="' + task.points + '" /></div>' +
+              '<div class="field"><label for="tfRepeat">Kartojimas</label>' +
+              '<select id="tfRepeat">' +
+                '<option value="once"' + (task.repeat === "once" ? " selected" : "") + ">Vienkartinė</option>" +
+                '<option value="daily"' + (task.repeat === "daily" ? " selected" : "") + ">Kasdien</option>" +
+                '<option value="weekly"' + (task.repeat === "weekly" ? " selected" : "") + ">Kas savaitę</option>" +
+              "</select></div>" +
+            "</div>" +
+            '<div class="field" style="margin-top:14px"><label>Paveikslėlis</label>' +
+            emojiPickerHtml(TASK_EMOJIS, modalEmoji) + "</div>" +
+            '<div class="item-actions">' +
+              '<button type="button" class="btn btn-ghost" data-action="modal-close">Atšaukti</button>' +
+              '<button type="submit" class="btn btn-green">' + (isEdit ? "Išsaugoti" : "Sukurti 🎉") + "</button>" +
+            "</div></form>"
+        );
+        $("#taskForm").addEventListener("submit", (ev) => {
+          ev.preventDefault();
+          const title = $("#tfTitle").value.trim();
+          const points = Math.max(1, Math.min(999, parseInt($("#tfPoints").value, 10) || 0));
+          if (!title) { toast("Įvesk užduoties pavadinimą"); return; }
+          const data = {
+            title, desc: $("#tfDesc").value.trim(), points,
+            repeat: $("#tfRepeat").value, emoji: modalEmoji || "🧹"
+          };
+          closeModal();
+          mutate((s) => {
+            if (isEdit) Object.assign(s.tasks.find((t) => t.id === task.id), data);
+            else s.tasks.push(Object.assign({ id: uid(), status: "available", doneDate: null }, data));
+          });
+          toast(isEdit ? "Užduotis atnaujinta ✅" : "Užduotis sukurta 🎉");
+        });
+      }
+      function rewardFormModal(reward) {
+        const isEdit = !!reward;
+        reward = reward || { title: "", cost: 50, emoji: "🎮" };
+        modalEmoji = reward.emoji;
+        openModal(
+          "<h2>" + (isEdit ? "✏️ Redaguoti apdovanojimą" : "➕ Naujas apdovanojimas") + "</h2>" +
+          '<form id="rewardForm">' +
+            '<div class="field"><label for="rfTitle">Pavadinimas</label>' +
+            '<input id="rfTitle" type="text" value="' + esc(reward.title) + '" maxlength="60" placeholder="pvz. 30 min žaidimų" /></div>' +
+            '<div class="field"><label for="rfCost">Kaina taškais ⭐</label>' +
+            '<input id="rfCost" type="number" inputmode="numeric" min="1" max="9999" value="' + reward.cost + '" /></div>' +
+            '<div class="field"><label>Paveikslėlis</label>' + emojiPickerHtml(REWARD_EMOJIS, modalEmoji) + "</div>" +
+            '<div class="item-actions">' +
+              '<button type="button" class="btn btn-ghost" data-action="modal-close">Atšaukti</button>' +
+              '<button type="submit" class="btn btn-orange">' + (isEdit ? "Išsaugoti" : "Sukurti 🎁") + "</button>" +
+            "</div></form>"
+        );
+        $("#rewardForm").addEventListener("submit", (ev) => {
+          ev.preventDefault();
+          const title = $("#rfTitle").value.trim();
+          const cost = Math.max(1, Math.min(9999, parseInt($("#rfCost").value, 10) || 0));
+          if (!title) { toast("Įvesk apdovanojimo pavadinimą"); return; }
+          const data = { title, cost, emoji: modalEmoji || "🎁" };
+          closeModal();
+          mutate((s) => {
+            if (isEdit) Object.assign(s.rewards.find((r) => r.id === reward.id), data);
+            else s.rewards.push(Object.assign({ id: uid() }, data));
+          });
+          toast(isEdit ? "Apdovanojimas atnaujintas ✅" : "Apdovanojimas sukurtas 🎁");
+        });
+      }
+
+      /* ================================================================
+         CHILD VIEW
+         ================================================================ */
+      function renderChild() {
+        const doneToday = doneTodayCount();
+        const visible = state.tasks.filter((t) => childTaskState(t) !== "done");
+        const totalToday = visible.length + state.tasks.filter(doneThisPeriod).length;
+        const pct = totalToday ? Math.round((state.tasks.filter(doneThisPeriod).length / totalToday) * 100) : 0;
+        const streak = streakDays();
+
+        let body =
+          '<div class="topbar">' +
+            '<button class="avatar-ring big" data-action="child-avatar" aria-label="Keisti avatarą" style="padding:4px">' +
+              '<span class="inner">' + esc(state.avatar) + "</span></button>" +
+            '<div class="who"><div class="name" style="font-size:32px">Labas, ' + esc(state.childName) + "! 👋</div>" +
+            '<div class="role">Paspausk avatarą, jei nori jį pakeisti</div></div>' +
+            '<button class="icon-btn" data-action="logout" aria-label="Atsijungti" title="Atsijungti">👋</button>' +
+          "</div>" +
+          '<div class="points-hero">' +
+            '<div class="label">Tavo taškai</div>' +
+            '<div class="amount"><span class="star">⭐</span> ' + state.points + "</div>" +
+            '<div class="hero-stats">' +
+              '<span class="hero-stat">✅ Šiandien atlikta: ' + doneToday + " " +
+                (doneToday === 1 ? "užduotis" : "užduočių") + "</span>" +
+              (streak > 0 ? '<span class="hero-stat">🔥 Serija: ' + streak + " " +
+                (streak === 1 ? "diena" : "dienos") + "</span>" : "") +
+            "</div>" +
+            '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+            '<div class="progress-label">' +
+              (totalToday === 0 ? "Šiandien užduočių nėra — ilsėkis! 🌈"
+                : pct >= 100 ? "Visos užduotys atliktos! Tu čempionas! 🏆"
+                : "Šiandienos pažanga: " + state.tasks.filter(doneThisPeriod).length + " iš " + totalToday) +
+            "</div>" +
+          "</div>";
+
+        if (activeTab === "tasks") body += childTasksTab();
+        else body += childRewardsTab();
+
+        $("#app").innerHTML = '<div class="wrap">' + body + "</div>" + tabbarHtml([
+          { id: "tasks", emoji: "🧹", label: "Užduotys" },
+          { id: "rewards", emoji: "🎁", label: "Apdovanojimai" }
+        ]);
+      }
+
+      function childTasksTab() {
+        const todo = state.tasks.filter((t) => childTaskState(t) !== "done");
+        const done = state.tasks.filter(doneThisPeriod);
+        let html = '<h2 class="section-title">🎯 Tavo užduotys</h2>';
+        if (!todo.length && !done.length)
+          html += '<div class="empty"><span class="big">🌈</span>Užduočių nėra. Paklausk tėvų!</div>';
+        else if (!todo.length)
+          html += '<div class="empty"><span class="big">🏆</span>Viskas atlikta! Šaunuolis!</div>';
+        html += todo.map((t) => {
+          const pending = t.status === "pending";
+          return '<div class="item-card' + (pending ? " muted-card" : "") + '">' +
+            (pending ? '<span class="stamp">⏳</span>' : "") +
+            '<div class="item-row">' +
+              '<div class="chip" style="background:' + chipColor(t.id) + '">' + esc(t.emoji) + "</div>" +
+              '<div class="item-main"><div class="item-title" style="font-size:23px">' + esc(t.title) + "</div>" +
+                (t.desc ? '<div class="item-desc">' + esc(t.desc) + "</div>" : "") +
+              "</div>" +
+              '<span class="star-badge" style="font-size:19px">⭐ ' + t.points + "</span>" +
+            "</div>" +
+            (pending
+              ? '<div class="pending-note">Laukia patvirtinimo ⏳</div>'
+              : '<button class="btn btn-green btn-block btn-big" style="margin-top:14px" data-action="child-done" data-id="' +
+                t.id + '">Padariau! ✅</button>') +
+          "</div>";
+        }).join("");
+
+        if (done.length) {
+          html += '<h2 class="section-title">🎉 Jau padaryta</h2>';
+          html += done.map((t) =>
+            '<div class="item-card muted-card"><span class="stamp">⭐</span>' +
+              '<div class="item-row">' +
+                '<div class="chip" style="background:' + chipColor(t.id) + '">' + esc(t.emoji) + "</div>" +
+                '<div class="item-main"><div class="item-title" style="font-size:23px">' + esc(t.title) + "</div></div>" +
+                '<span class="star-badge" style="font-size:19px">⭐ ' + t.points + "</span>" +
+              "</div>" +
+              '<div class="done-note">Padaryta! ✅ Taškai gauti</div>' +
+            "</div>"
+          ).join("");
+        }
+        return html;
+      }
+
+      function childRewardsTab() {
+        let html = '<h2 class="section-title">🎁 Apdovanojimų parduotuvė</h2>';
+        if (!state.rewards.length)
+          html += '<div class="empty"><span class="big">🎁</span>Apdovanojimų dar nėra.</div>';
+        html += state.rewards.map((r) => {
+          const pending = state.redemptions.some(
+            (x) => x.status === "pending" && (x.rewardId === r.id || (!x.rewardId && x.rewardTitle === r.title))
+          );
+          const afford = state.points >= r.cost;
+          const pct = Math.min(100, Math.round((state.points / r.cost) * 100));
+          return '<div class="item-card">' +
+            '<div class="item-row">' +
+              '<div class="chip" style="background:' + chipColor(r.id) + '">' + esc(r.emoji) + "</div>" +
+              '<div class="item-main"><div class="item-title" style="font-size:23px">' + esc(r.title) + "</div></div>" +
+              '<span class="star-badge" style="font-size:19px">⭐ ' + r.cost + "</span>" +
+            "</div>" +
+            (pending
+              ? '<div class="pending-note">Laukia patvirtinimo ⏳</div>'
+              : afford
+                ? '<button class="btn btn-orange btn-block btn-big" style="margin-top:14px" data-action="child-want" data-id="' +
+                  r.id + '">Noriu! 🎁</button>'
+                : '<div class="reward-progress"><div style="width:' + pct + '%"></div></div>' +
+                  '<div class="need-note">Dar trūksta ' + (r.cost - state.points) + " ⭐ — tu gali!</div>" +
+                  '<button class="btn btn-ghost btn-block btn-big" style="margin-top:10px" disabled>Noriu! 🎁</button>') +
+          "</div>";
+        }).join("");
+        html += '<h2 class="section-title">📜 Mano istorija</h2>' + historyHtml(state.history, 10);
+        return html;
+      }
+
+      function avatarPickerModal() {
+        modalEmoji = state.avatar;
+        openModal(
+          "<h2>😀 Pasirink avatarą</h2>" + emojiPickerHtml(AVATARS, modalEmoji) +
+          '<div class="item-actions">' +
+            '<button class="btn btn-ghost" data-action="modal-close">Atšaukti</button>' +
+            '<button class="btn btn-green" id="avatarSave">Pasirinkti ✅</button>' +
+          "</div>"
+        );
+        $("#avatarSave").addEventListener("click", () => {
+          const picked = modalEmoji;
+          closeModal();
+          mutate((s) => { s.avatar = picked; });
+          toast("Naujas avataras! " + picked);
+        });
+      }
+
+      /* ================================================================
+         GLOBAL ACTIONS
+         ================================================================ */
+      document.addEventListener("click", async (ev) => {
+        const el = ev.target.closest("[data-action]");
+        if (!el) return;
+        const action = el.dataset.action;
+        const id = el.dataset.id;
+
+        if (action === "modal-backdrop") {
+          if (ev.target === el) closeModal();
+          return;
+        }
+        if (action === "modal-close") return closeModal();
+        if (action === "celebrate-close") { $("#celebrateRoot").innerHTML = ""; return; }
+        if (action === "logout") return logout();
+        if (action === "tab") { activeTab = el.dataset.tab; render(); window.scrollTo(0, 0); return; }
+
+        if (action === "emoji-pick") {
+          modalEmoji = el.dataset.emoji;
+          const grid = el.closest(".emoji-grid");
+          if (grid) grid.querySelectorAll(".emoji-opt").forEach((b) =>
+            b.classList.toggle("selected", b.dataset.emoji === modalEmoji));
+          // Parent settings picker saves together with the name via "Išsaugoti".
+          return;
+        }
+
+        /* ----- parent: approvals ----- */
+        if (action === "approve-task") {
+          mutate((s) => {
+            const t = s.tasks.find((x) => x.id === id);
+            if (!t || t.status !== "pending") return;
+            t.status = "done"; t.doneDate = todayStr();
+            s.points += t.points;
+            addHistory(s, t.title, t.points, "task");
+          });
+          toast("Patvirtinta! Taškai pridėti ⭐");
+          return;
+        }
+        if (action === "reject-task") {
+          mutate((s) => {
+            const t = s.tasks.find((x) => x.id === id);
+            if (t) { t.status = "available"; t.doneDate = null; }
+          });
+          toast("Užduotis grąžinta");
+          return;
+        }
+        if (action === "approve-red") {
+          const r = state.redemptions.find((x) => x.id === id);
+          if (!r) return;
+          if (state.points < r.cost) {
+            toast("Nepakanka taškų: yra " + state.points + " ⭐, reikia " + r.cost + " ⭐");
+            return;
+          }
+          mutate((s) => {
+            const red = s.redemptions.find((x) => x.id === id);
+            if (!red || red.status !== "pending") return;
+            red.status = "approved";
+            s.points -= red.cost;
+            addHistory(s, "Apdovanojimas: " + red.rewardTitle, -red.cost, "reward");
+          });
+          toast("Apdovanojimas duotas 🎁");
+          return;
+        }
+        if (action === "reject-red") {
+          mutate((s) => {
+            const red = s.redemptions.find((x) => x.id === id);
+            if (red) red.status = "rejected";
+          });
+          toast("Prašymas atmestas");
+          return;
+        }
+
+        /* ----- parent: manual points ----- */
+        if (action === "manual-add" || action === "manual-sub") {
+          const amount = Math.abs(parseInt($("#manualAmount").value, 10) || 0);
+          const reason = $("#manualReason").value.trim();
+          if (!amount) { toast("Įvesk taškų kiekį"); return; }
+          if (action === "manual-sub" && amount > state.points) {
+            toast("Negalima atimti daugiau, nei yra (" + state.points + " ⭐)");
+            return;
+          }
+          const delta = action === "manual-add" ? amount : -amount;
+          mutate((s) => {
+            s.points += delta;
+            addHistory(s, reason || (delta > 0 ? "Papildomi taškai" : "Atimti taškai"), delta, "manual");
+          });
+          toast(delta > 0 ? "+" + amount + " ⭐ pridėta" : "−" + amount + " ⭐ atimta");
+          return;
+        }
+
+        /* ----- parent: tasks / rewards CRUD ----- */
+        if (action === "add-task") return taskFormModal(null);
+        if (action === "edit-task") return taskFormModal(state.tasks.find((t) => t.id === id));
+        if (action === "delete-task") {
+          const t = state.tasks.find((x) => x.id === id);
+          return confirmModal("Ištrinti užduotį?", "„" + (t ? t.title : "") + "“ bus pašalinta visam laikui.", "Ištrinti 🗑️", () => {
+            mutate((s) => { s.tasks = s.tasks.filter((x) => x.id !== id); });
+            toast("Užduotis ištrinta");
+          });
+        }
+        if (action === "reset-task") {
+          mutate((s) => {
+            const t = s.tasks.find((x) => x.id === id);
+            if (t) { t.status = "available"; t.doneDate = null; }
+          });
+          toast("Užduotis vėl prieinama 🔁");
+          return;
+        }
+        if (action === "add-reward") return rewardFormModal(null);
+        if (action === "edit-reward") return rewardFormModal(state.rewards.find((r) => r.id === id));
+        if (action === "delete-reward") {
+          const r = state.rewards.find((x) => x.id === id);
+          return confirmModal("Ištrinti apdovanojimą?", "„" + (r ? r.title : "") + "“ bus pašalintas visam laikui.", "Ištrinti 🗑️", () => {
+            mutate((s) => { s.rewards = s.rewards.filter((x) => x.id !== id); });
+            toast("Apdovanojimas ištrintas");
+          });
+        }
+
+        /* ----- parent: settings ----- */
+        if (action === "save-profile") {
+          const name = $("#setName").value.trim();
+          if (!name) { toast("Įvesk vaiko vardą"); return; }
+          const picked = $("#settingsAvatars .emoji-opt.selected");
+          const avatar = picked ? picked.dataset.emoji : state.avatar;
+          mutate((s) => { s.childName = name; s.avatar = avatar; });
+          toast("Išsaugota ✅");
+          return;
+        }
+        if (action === "change-codes") {
+          const parent = $("#newParentCode").value.trim();
+          const child = $("#newChildCode").value.trim();
+          if (parent.length < 4 || child.length < 4) { toast("Kodai turi būti bent 4 simbolių"); return; }
+          if (parent === child) { toast("Kodai turi skirtis"); return; }
+          el.disabled = true;
+          try {
+            const res = await rpc("change_codes", { p_code: myCode, p_parent: parent, p_child: child });
+            if (res && res.ok) {
+              myCode = parent;
+              localStorage.setItem(LS_CODE, parent);
+              render();
+              toast("Kodai pakeisti 🔑 Nepamiršk duoti naujo kodo vaikui!");
+            } else {
+              toast("Nepavyko pakeisti kodų");
+              el.disabled = false;
+            }
+          } catch (e) {
+            toast("Nepavyko — patikrink internetą");
+            el.disabled = false;
+          }
+          return;
+        }
+        if (action === "demo-reset") {
+          return confirmModal("Išvalyti demo duomenis?",
+            "Visi demo duomenys šiame telefone bus ištrinti.", "Išvalyti 🗑️", () => {
+              localStorage.removeItem(LS_DEMO);
+              localStorage.removeItem(LS_CODE);
+              localStorage.removeItem(LS_SEEN);
+              myCode = null; myRole = null; state = null;
+              renderSetup();
+            });
+        }
+
+        /* ----- child actions ----- */
+        if (action === "child-avatar") return avatarPickerModal();
+        if (action === "child-done") {
+          mutate((s) => {
+            const t = s.tasks.find((x) => x.id === id);
+            if (t) { t.status = "pending"; }
+          });
+          toast("Šaunuolis! 🎉 Lauk patvirtinimo ⏳");
+          return;
+        }
+        if (action === "child-want") {
+          const r = state.rewards.find((x) => x.id === id);
+          if (!r || state.points < r.cost) return;
+          mutate((s) => {
+            s.redemptions.unshift({
+              id: uid(), rewardId: r.id, rewardTitle: r.title, cost: r.cost,
+              status: "pending", date: todayStr()
+            });
+          });
+          toast("Prašymas išsiųstas tėvams! 🎁");
+          return;
+        }
+      });
+
+      /* ---------------- boot ---------------- */
+      (async function boot() {
+        const saved = localStorage.getItem(LS_CODE);
+        try {
+          const res = await rpc("get_state", { p_code: saved || "" });
+          if (res && res.setup) { renderSetup(); return; }
+          if (saved && res && res.role) { enterApp(saved, res); return; }
+          if (saved) localStorage.removeItem(LS_CODE); // code no longer valid
+          renderLogin();
+        } catch (e) {
+          renderLogin("Nepavyko prisijungti. Patikrink internetą ir bandyk dar kartą.");
+        }
+      })();
+    </script>
+  </body>
+</html>
