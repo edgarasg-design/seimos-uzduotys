@@ -151,6 +151,22 @@
         font-family: "Baloo 2", sans-serif; font-weight: 800;
       }
       .hint { font-size: 14px; color: var(--ink-soft); font-weight: 700; margin-top: 10px; text-align: center; }
+      .lang-row { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+      .auth .lang-row { justify-content: center; margin-bottom: 16px; }
+      .lang-toggle {
+        display: inline-flex; align-items: center; gap: 2px;
+        background: #f4ecdb; border-radius: 999px; padding: 4px; box-shadow: var(--shadow);
+      }
+      .lang-btn {
+        min-height: 38px; padding: 6px 16px; border-radius: 999px;
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 15px;
+        color: var(--ink-soft); line-height: 1;
+      }
+      .lang-btn.active {
+        background: linear-gradient(180deg, #17c184, var(--teal)); color: #fff;
+        box-shadow: 0 3px 0 rgba(0,0,0,.12);
+      }
+      .lang-sep { color: var(--ink-soft); font-weight: 900; opacity: .45; }
 
       /* ---------- headers ---------- */
       .topbar { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
@@ -351,7 +367,7 @@
   </head>
   <body>
     <div id="demoBanner"></div>
-    <div id="syncPill" class="sync-pill"><span class="spin">⟳</span> sinchronizuojama…</div>
+    <div id="syncPill" class="sync-pill"><span class="spin">⟳</span> <span id="syncText">sinchronizuojama…</span></div>
     <main id="app"><div class="loading"><span class="big">⭐</span>Kraunama…</div></main>
     <div id="modalRoot"></div>
     <div id="celebrateRoot"></div>
@@ -375,7 +391,420 @@
       const REWARD_EMOJIS = ["🎮","🍿","🍦","🎬","🍕","🚲","🎁","🍫","🏊","🎨","🧸","📱"];
       const AVATARS = ["🦖","🦁","🐯","🐼","🦊","🐸","🦉","👾","🤖","🦄","🐶","🚀"];
       const CHIP_COLORS = ["#ffe3ae","#cdeedd","#ffd9e2","#dcd4ff","#c9ecf7","#ffe8d6","#e2f2c4","#fde2f3"];
-      const REPEAT_LABELS = { once: "Vienkartinė", daily: "Kasdien", weekly: "Kas savaitę" };
+      /* ---------------- language (per device) ----------------
+         Interface strings only — task/reward titles and history the
+         family wrote stay exactly as written. Choice lives in
+         localStorage, so each phone keeps its own language. */
+      const LS_LANG = "seimos_uzduotys_lang";
+      let lang = "lt";
+      try { if (localStorage.getItem(LS_LANG) === "en") lang = "en"; } catch (e) {}
+      let screen = "loading";   // loading | login | setup | app
+      let authError = null;     // dictionary key, so it re-translates on toggle
+      const STR = {
+        lt: {
+          appTitle: "Šeimos užduotys",
+          demoBanner: "🧪 Demo režimas — duomenys tik šiame telefone",
+          syncing: "sinchronizuojama…",
+          loading: "Kraunama…",
+          loginSub: "Atlik užduotis, rink taškus, gauk apdovanojimus!",
+          yourCode: "Tavo kodas",
+          loginBtn: "Prisijungti 🚀",
+          loginConnecting: "Jungiamasi…",
+          loginHint: "Kodą tau duos tėtis arba mama.",
+          enterCode: "Įvesk kodą",
+          badCode: "Neteisingas kodas 🙈 Bandyk dar kartą.",
+          connectFail: "Nepavyko prisijungti. Patikrink internetą ir bandyk dar kartą.",
+          alreadySetupMsg: "Šeima jau sukurta — prisijunk su savo kodu.",
+          setupTitle: "Sveiki atvykę!",
+          setupSub: "Sukurkite kodus šeimai — vienas tėvams, vienas vaikui.",
+          childName: "Vaiko vardas",
+          childAvatar: "Vaiko avataras",
+          parentCodeSetup: "Tėvų kodas (Edgarui ir Verai)",
+          childCode: "Vaiko kodas",
+          startBtn: "Pradėti 🎉",
+          setupHint: "Vaiko kodą duokite Majui — su juo jis prisijungs savo telefone. Tėvų kodą žinokite tik jūs.",
+          parentCodePlaceholder: "pvz. 1234",
+          childCodePlaceholder: "pvz. 7777",
+          codesMinSetup: "Kodai turi būti bent 4 simbolių.",
+          codesDifferSetup: "Tėvų ir vaiko kodai turi skirtis.",
+          creating: "Kuriama…",
+          setupFail: "Nepavyko sukurti. Patikrink internetą ir bandyk dar kartą.",
+          familyCreated: "Šeima sukurta! 🎉",
+          seedTask1: "Susitvarkyti kambarį",
+          seedTask2: "Išnešti šiukšles",
+          seedTask3: "Padaryti namų darbus",
+          seedTask4: "Palaistyti gėles",
+          seedReward1: "30 min žaidimų",
+          seedReward2: "Filmas vakare",
+          seedReward3: "Ledas",
+          repeatOnce: "Vienkartinė",
+          repeatDaily: "Kasdien",
+          repeatWeekly: "Kas savaitę",
+          today: "šiandien",
+          yesterday: "vakar",
+          dataUpdated: "Duomenys atnaujinti iš kito telefono",
+          codeInvalid: "Kodas nebegalioja — prisijunk iš naujo",
+          saveFail: "Nepavyko išsaugoti — patikrink internetą",
+          rewardYours: "Apdovanojimas tavo!",
+          rewardYoursText: "„{title}“ — smagaus laiko, {name}!",
+          wellDoneName: "Šaunuolis, {name}!",
+          gainedText: "Gavai +{n} ⭐ už atliktas užduotis!",
+          yayBtn: "Valio! 🎉",
+          cancel: "Atšaukti",
+          historyEmpty: "Dar tuščia — pirmi taškai jau pakeliui!",
+          statusPending: "⏳ Laukia patvirtinimo",
+          statusDone: "✅ Atlikta",
+          statusAgain: "🔁 Vėl prieinama",
+          statusAvailable: "🟢 Prieinama",
+          parentRole: "Tėvų vaizdas 👨‍👩‍👦",
+          tabTasks: "Užduotys",
+          tabRewards: "Apdovanojimai",
+          tabHistory: "Istorija",
+          tabSettings: "Nustatymai",
+          historyTitle: "📜 Istorija",
+          approvalsTitle: "🔔 Laukia patvirtinimo",
+          saysDone: "{name} sako: padariau!",
+          reject: "Atmesti",
+          approve: "Patvirtinti ✅",
+          wantsReward: "{name} nori šio apdovanojimo",
+          giveReward: "Duoti 🎁",
+          pointsTitle: "⭐ Taškai",
+          amount: "Kiekis",
+          reason: "Priežastis",
+          reasonPlaceholder: "pvz. geras elgesys",
+          takePoints: "➖ Atimti taškų",
+          addPoints: "➕ Pridėti taškų",
+          tasksTitle: "🧹 Užduotys",
+          noTasksParent: "Užduočių dar nėra — sukurk pirmą!",
+          newTaskBtn: "➕ Nauja užduotis",
+          resetTaskAria: "Grąžinti užduotį",
+          resetTaskTitle: "Grąžinti",
+          editAria: "Redaguoti",
+          deleteAria: "Ištrinti",
+          rewardsTitle: "🎁 Apdovanojimai",
+          noRewardsParent: "Apdovanojimų dar nėra — sukurk pirmą!",
+          canAfford: "✅ {name} jau gali įsigyti",
+          stillNeeds: "Dar trūksta {n} ⭐",
+          newRewardBtn: "➕ Naujas apdovanojimas",
+          settingsTitle: "⚙️ Nustatymai",
+          languageTitle: "🌐 Kalba",
+          languageHelp: "Kalba išsaugoma šiame telefone — kiekvienas telefonas gali turėti savo kalbą.",
+          save: "Išsaugoti",
+          codesTitle: "🔑 Kodai",
+          codesHelp: "Įvesk abu naujus kodus. Vaiko kodą duok vaikui, tėvų — tik sau ir Verai.",
+          newParentCode: "Naujas tėvų kodas",
+          newChildCode: "Naujas vaiko kodas",
+          changeCodesBtn: "Pakeisti kodus",
+          demoTitle: "🧪 Demo",
+          demoHelp: "Išvalyti demo duomenis šiame telefone ir pradėti iš naujo.",
+          demoClearBtn: "Išvalyti demo duomenis",
+          logoutBtn: "Atsijungti 👋",
+          editTaskTitle: "✏️ Redaguoti užduotį",
+          newTaskTitle: "➕ Nauja užduotis",
+          titleLabel: "Pavadinimas",
+          taskTitlePlaceholder: "pvz. Susitvarkyti kambarį",
+          descLabel: "Aprašymas (nebūtina)",
+          descPlaceholder: "Ką tiksliai reikia padaryti?",
+          pointsLabel: "Taškai ⭐",
+          repeatLabel: "Kartojimas",
+          pictureLabel: "Paveikslėlis",
+          createTaskBtn: "Sukurti 🎉",
+          enterTaskTitle: "Įvesk užduoties pavadinimą",
+          taskUpdated: "Užduotis atnaujinta ✅",
+          taskCreated: "Užduotis sukurta 🎉",
+          editRewardTitle: "✏️ Redaguoti apdovanojimą",
+          newRewardTitle: "➕ Naujas apdovanojimas",
+          rewardTitlePlaceholder: "pvz. 30 min žaidimų",
+          costLabel: "Kaina taškais ⭐",
+          createRewardBtn: "Sukurti 🎁",
+          enterRewardTitle: "Įvesk apdovanojimo pavadinimą",
+          rewardUpdated: "Apdovanojimas atnaujintas ✅",
+          rewardCreated: "Apdovanojimas sukurtas 🎁",
+          changeAvatarAria: "Keisti avatarą",
+          hello: "Labas, {name}! 👋",
+          tapAvatarHint: "Paspausk avatarą, jei nori jį pakeisti",
+          logoutAria: "Atsijungti",
+          yourPoints: "Tavo taškai",
+          doneTodayOne: "✅ Šiandien atlikta: {n} užduotis",
+          doneTodayMany: "✅ Šiandien atlikta: {n} užduočių",
+          streakOne: "🔥 Serija: {n} diena",
+          streakMany: "🔥 Serija: {n} dienos",
+          progressNone: "Šiandien užduočių nėra — ilsėkis! 🌈",
+          progressAll: "Visos užduotys atliktos! Tu čempionas! 🏆",
+          progressSome: "Šiandienos pažanga: {done} iš {total}",
+          childTasksTitle: "🎯 Tavo užduotys",
+          noTasksChild: "Užduočių nėra. Paklausk tėvų!",
+          allDoneChild: "Viskas atlikta! Šaunuolis!",
+          pendingNote: "Laukia patvirtinimo ⏳",
+          didItBtn: "Padariau! ✅",
+          alreadyDoneTitle: "🎉 Jau padaryta",
+          doneNote: "Padaryta! ✅ Taškai gauti",
+          shopTitle: "🎁 Apdovanojimų parduotuvė",
+          noRewardsChild: "Apdovanojimų dar nėra.",
+          wantBtn: "Noriu! 🎁",
+          needMore: "Dar trūksta {n} ⭐ — tu gali!",
+          myHistoryTitle: "📜 Mano istorija",
+          pickAvatarTitle: "😀 Pasirink avatarą",
+          chooseBtn: "Pasirinkti ✅",
+          newAvatarToast: "Naujas avataras! {emoji}",
+          approvedToast: "Patvirtinta! Taškai pridėti ⭐",
+          taskReturnedToast: "Užduotis grąžinta",
+          notEnoughPoints: "Nepakanka taškų: yra {have} ⭐, reikia {need} ⭐",
+          rewardGivenToast: "Apdovanojimas duotas 🎁",
+          requestRejectedToast: "Prašymas atmestas",
+          rewardHistory: "Apdovanojimas: {title}",
+          enterAmount: "Įvesk taškų kiekį",
+          cannotTakeMore: "Negalima atimti daugiau, nei yra ({n} ⭐)",
+          extraPoints: "Papildomi taškai",
+          takenPoints: "Atimti taškai",
+          pointsAddedToast: "+{n} ⭐ pridėta",
+          pointsTakenToast: "−{n} ⭐ atimta",
+          deleteTaskTitle: "Ištrinti užduotį?",
+          deleteTaskText: "„{title}“ bus pašalinta visam laikui.",
+          deleteBtn: "Ištrinti 🗑️",
+          taskDeletedToast: "Užduotis ištrinta",
+          taskAgainToast: "Užduotis vėl prieinama 🔁",
+          deleteRewardTitle: "Ištrinti apdovanojimą?",
+          deleteRewardText: "„{title}“ bus pašalintas visam laikui.",
+          rewardDeletedToast: "Apdovanojimas ištrintas",
+          enterChildName: "Įvesk vaiko vardą",
+          savedToast: "Išsaugota ✅",
+          codesMin: "Kodai turi būti bent 4 simbolių",
+          codesDiffer: "Kodai turi skirtis",
+          codesChangedToast: "Kodai pakeisti 🔑 Nepamiršk duoti naujo kodo vaikui!",
+          codesChangeFail: "Nepavyko pakeisti kodų",
+          failInternet: "Nepavyko — patikrink internetą",
+          demoClearTitle: "Išvalyti demo duomenis?",
+          demoClearText: "Visi demo duomenys šiame telefone bus ištrinti.",
+          clearBtn: "Išvalyti 🗑️",
+          childDoneToast: "Šaunuolis! 🎉 Lauk patvirtinimo ⏳",
+          requestSentToast: "Prašymas išsiųstas tėvams! 🎁"
+        },
+        en: {
+          appTitle: "Family Tasks",
+          demoBanner: "🧪 Demo mode — data stays on this phone only",
+          syncing: "syncing…",
+          loading: "Loading…",
+          loginSub: "Do tasks, earn points, get rewards!",
+          yourCode: "Your code",
+          loginBtn: "Log in 🚀",
+          loginConnecting: "Connecting…",
+          loginHint: "Mum or Dad will give you your code.",
+          enterCode: "Enter your code",
+          badCode: "Wrong code 🙈 Try again.",
+          connectFail: "Couldn't connect. Check your internet and try again.",
+          alreadySetupMsg: "Your family is already set up — log in with your code.",
+          setupTitle: "Welcome!",
+          setupSub: "Create codes for your family — one for parents, one for your child.",
+          childName: "Child's name",
+          childAvatar: "Child's avatar",
+          parentCodeSetup: "Parent code (for Edgaras and Vera)",
+          childCode: "Child code",
+          startBtn: "Get started 🎉",
+          setupHint: "Give the child code to Majus — he'll use it to log in on his phone. Keep the parent code to yourselves.",
+          parentCodePlaceholder: "e.g. 1234",
+          childCodePlaceholder: "e.g. 7777",
+          codesMinSetup: "Codes must be at least 4 characters.",
+          codesDifferSetup: "The parent and child codes must be different.",
+          creating: "Creating…",
+          setupFail: "Couldn't create. Check your internet and try again.",
+          familyCreated: "Family created! 🎉",
+          seedTask1: "Tidy your room",
+          seedTask2: "Take out the trash",
+          seedTask3: "Do your homework",
+          seedTask4: "Water the flowers",
+          seedReward1: "30 min of games",
+          seedReward2: "Movie night",
+          seedReward3: "Ice cream",
+          repeatOnce: "One-time",
+          repeatDaily: "Daily",
+          repeatWeekly: "Weekly",
+          today: "today",
+          yesterday: "yesterday",
+          dataUpdated: "Updated from another phone",
+          codeInvalid: "Your code no longer works — log in again",
+          saveFail: "Couldn't save — check your internet",
+          rewardYours: "The reward is yours!",
+          rewardYoursText: "“{title}” — enjoy, {name}!",
+          wellDoneName: "Well done, {name}!",
+          gainedText: "You earned +{n} ⭐ for your tasks!",
+          yayBtn: "Yay! 🎉",
+          cancel: "Cancel",
+          historyEmpty: "Nothing here yet — your first points are on their way!",
+          statusPending: "⏳ Waiting for approval",
+          statusDone: "✅ Done",
+          statusAgain: "🔁 Available again",
+          statusAvailable: "🟢 Available",
+          parentRole: "Parent view 👨‍👩‍👦",
+          tabTasks: "Tasks",
+          tabRewards: "Rewards",
+          tabHistory: "History",
+          tabSettings: "Settings",
+          historyTitle: "📜 History",
+          approvalsTitle: "🔔 Waiting for approval",
+          saysDone: "{name} says: I did it!",
+          reject: "Reject",
+          approve: "Approve ✅",
+          wantsReward: "{name} wants this reward",
+          giveReward: "Give 🎁",
+          pointsTitle: "⭐ Points",
+          amount: "Amount",
+          reason: "Reason",
+          reasonPlaceholder: "e.g. good behaviour",
+          takePoints: "➖ Take points",
+          addPoints: "➕ Add points",
+          tasksTitle: "🧹 Tasks",
+          noTasksParent: "No tasks yet — create the first one!",
+          newTaskBtn: "➕ New task",
+          resetTaskAria: "Reset task",
+          resetTaskTitle: "Reset",
+          editAria: "Edit",
+          deleteAria: "Delete",
+          rewardsTitle: "🎁 Rewards",
+          noRewardsParent: "No rewards yet — create the first one!",
+          canAfford: "✅ {name} can already afford this",
+          stillNeeds: "Still needs {n} ⭐",
+          newRewardBtn: "➕ New reward",
+          settingsTitle: "⚙️ Settings",
+          languageTitle: "🌐 Language",
+          languageHelp: "Language is saved on this phone — each phone can have its own.",
+          save: "Save",
+          codesTitle: "🔑 Codes",
+          codesHelp: "Enter both new codes. Give the child code to your child, and keep the parent code for you and Vera.",
+          newParentCode: "New parent code",
+          newChildCode: "New child code",
+          changeCodesBtn: "Change codes",
+          demoTitle: "🧪 Demo",
+          demoHelp: "Clear the demo data on this phone and start again.",
+          demoClearBtn: "Clear demo data",
+          logoutBtn: "Log out 👋",
+          editTaskTitle: "✏️ Edit task",
+          newTaskTitle: "➕ New task",
+          titleLabel: "Title",
+          taskTitlePlaceholder: "e.g. Tidy your room",
+          descLabel: "Description (optional)",
+          descPlaceholder: "What exactly needs to be done?",
+          pointsLabel: "Points ⭐",
+          repeatLabel: "Repeat",
+          pictureLabel: "Picture",
+          createTaskBtn: "Create 🎉",
+          enterTaskTitle: "Enter a task title",
+          taskUpdated: "Task updated ✅",
+          taskCreated: "Task created 🎉",
+          editRewardTitle: "✏️ Edit reward",
+          newRewardTitle: "➕ New reward",
+          rewardTitlePlaceholder: "e.g. 30 min of games",
+          costLabel: "Cost in points ⭐",
+          createRewardBtn: "Create 🎁",
+          enterRewardTitle: "Enter a reward title",
+          rewardUpdated: "Reward updated ✅",
+          rewardCreated: "Reward created 🎁",
+          changeAvatarAria: "Change avatar",
+          hello: "Hi, {name}! 👋",
+          tapAvatarHint: "Tap your avatar to change it",
+          logoutAria: "Log out",
+          yourPoints: "Your points",
+          doneTodayOne: "✅ Done today: {n} task",
+          doneTodayMany: "✅ Done today: {n} tasks",
+          streakOne: "🔥 Streak: {n} day",
+          streakMany: "🔥 Streak: {n} days",
+          progressNone: "No tasks today — time to relax! 🌈",
+          progressAll: "All tasks done! You're a champion! 🏆",
+          progressSome: "Today's progress: {done} of {total}",
+          childTasksTitle: "🎯 Your tasks",
+          noTasksChild: "No tasks. Ask your parents!",
+          allDoneChild: "Everything's done! Well done!",
+          pendingNote: "Waiting for approval ⏳",
+          didItBtn: "I did it! ✅",
+          alreadyDoneTitle: "🎉 Already done",
+          doneNote: "Done! ✅ Points earned",
+          shopTitle: "🎁 Rewards shop",
+          noRewardsChild: "No rewards yet.",
+          wantBtn: "I want it! 🎁",
+          needMore: "You need {n} more ⭐ — you can do it!",
+          myHistoryTitle: "📜 My history",
+          pickAvatarTitle: "😀 Pick your avatar",
+          chooseBtn: "Choose ✅",
+          newAvatarToast: "New avatar! {emoji}",
+          approvedToast: "Approved! Points added ⭐",
+          taskReturnedToast: "Task sent back",
+          notEnoughPoints: "Not enough points: {have} ⭐ available, {need} ⭐ needed",
+          rewardGivenToast: "Reward given 🎁",
+          requestRejectedToast: "Request rejected",
+          rewardHistory: "Reward: {title}",
+          enterAmount: "Enter the number of points",
+          cannotTakeMore: "Can't take more than there is ({n} ⭐)",
+          extraPoints: "Extra points",
+          takenPoints: "Points taken",
+          pointsAddedToast: "+{n} ⭐ added",
+          pointsTakenToast: "−{n} ⭐ taken",
+          deleteTaskTitle: "Delete task?",
+          deleteTaskText: "“{title}” will be removed for good.",
+          deleteBtn: "Delete 🗑️",
+          taskDeletedToast: "Task deleted",
+          taskAgainToast: "Task is available again 🔁",
+          deleteRewardTitle: "Delete reward?",
+          deleteRewardText: "“{title}” will be removed for good.",
+          rewardDeletedToast: "Reward deleted",
+          enterChildName: "Enter your child's name",
+          savedToast: "Saved ✅",
+          codesMin: "Codes must be at least 4 characters",
+          codesDiffer: "The codes must be different",
+          codesChangedToast: "Codes changed 🔑 Don't forget to give your child the new code!",
+          codesChangeFail: "Couldn't change the codes",
+          failInternet: "Something went wrong — check your internet",
+          demoClearTitle: "Clear demo data?",
+          demoClearText: "All demo data on this phone will be deleted.",
+          clearBtn: "Clear 🗑️",
+          childDoneToast: "Well done! 🎉 Waiting for approval ⏳",
+          requestSentToast: "Request sent to your parents! 🎁"
+        }
+      };
+      function t(key, vars) {
+        let s = (STR[lang] && STR[lang][key]) || STR.lt[key] || key;
+        if (vars) Object.keys(vars).forEach((k) => { s = s.split("{" + k + "}").join(String(vars[k])); });
+        return s;
+      }
+      function repeatLabel(r) {
+        return t(r === "once" ? "repeatOnce" : r === "weekly" ? "repeatWeekly" : "repeatDaily");
+      }
+      function langToggleHtml() {
+        const btn = (code, label) =>
+          '<button type="button" class="lang-btn' + (lang === code ? " active" : "") +
+          '" data-action="lang" data-lang="' + code + '" aria-pressed="' + (lang === code) + '">' + label + "</button>";
+        return '<div class="lang-toggle" role="group" aria-label="Language / Kalba">' +
+          btn("lt", "LT") + '<span class="lang-sep">|</span>' + btn("en", "EN") + "</div>";
+      }
+      function demoBannerHtml() {
+        return DEMO ? '<div class="demo-banner">' + esc(t("demoBanner")) + "</div>" : "";
+      }
+      function applyLangChrome() {
+        document.documentElement.lang = lang;
+        document.title = t("appTitle");
+        const st = document.getElementById("syncText");
+        if (st) st.textContent = t("syncing");
+      }
+      function setLang(next) {
+        if ((next !== "lt" && next !== "en") || next === lang) return;
+        lang = next;
+        try { localStorage.setItem(LS_LANG, lang); } catch (e) {}
+        applyLangChrome();
+        // Re-render in place, keeping anything already typed.
+        const saved = {};
+        document.querySelectorAll("#app input[id], #app textarea[id], #app select[id]")
+          .forEach((el) => { saved[el.id] = el.value; });
+        const picked = document.querySelector("#settingsAvatars .emoji-opt.selected");
+        const pickedEmoji = picked ? picked.dataset.emoji : null;
+        if (screen === "login") renderLogin(authError);
+        else if (screen === "setup") renderSetup(authError, { avatar: modalEmoji || "🦖" });
+        else if (screen === "app" && myRole && state) render();
+        Object.keys(saved).forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = saved[id];
+        });
+        if (pickedEmoji) document.querySelectorAll("#settingsAvatars .emoji-opt").forEach((b) =>
+          b.classList.toggle("selected", b.dataset.emoji === pickedEmoji));
+      }
 
       /* ---------------- app state ---------------- */
       let myCode = null;        // code this phone logged in with
@@ -408,10 +837,10 @@
         if (!s) return "";
         const parts = s.split("-").map(Number);
         const d = new Date(parts[0], parts[1] - 1, parts[2]);
-        if (s === todayStr()) return "šiandien";
+        if (s === todayStr()) return t("today");
         const y = new Date(); y.setDate(y.getDate() - 1);
-        if (s === todayStr(y)) return "vakar";
-        try { return d.toLocaleDateString("lt-LT", { month: "short", day: "numeric" }); }
+        if (s === todayStr(y)) return t("yesterday");
+        try { return d.toLocaleDateString(lang === "en" ? "en-GB" : "lt-LT", { month: "short", day: "numeric" }); }
         catch (e) { return s; }
       }
       function chipColor(id) {
@@ -430,23 +859,23 @@
       function setSyncing(on) { $("#syncPill").classList.toggle("show", !!on); }
 
       function seedState(childName, avatar) {
-        const t = (title, points, repeat, emoji) =>
+        const mkTask = (title, points, repeat, emoji) =>
           ({ id: uid() + title.length, title, desc: "", points, repeat, emoji, status: "available", doneDate: null });
-        const r = (title, cost, emoji) => ({ id: uid() + title.length, title, cost, emoji });
+        const mkReward = (title, cost, emoji) => ({ id: uid() + title.length, title, cost, emoji });
         return {
           childName: childName || "Majus",
           avatar: avatar || "🦖",
           points: 0,
           tasks: [
-            t("Susitvarkyti kambarį", 10, "daily", "🧹"),
-            t("Išnešti šiukšles", 5, "daily", "🗑️"),
-            t("Padaryti namų darbus", 15, "daily", "📚"),
-            t("Palaistyti gėles", 5, "weekly", "🌸")
+            mkTask(t("seedTask1"), 10, "daily", "🧹"),
+            mkTask(t("seedTask2"), 5, "daily", "🗑️"),
+            mkTask(t("seedTask3"), 15, "daily", "📚"),
+            mkTask(t("seedTask4"), 5, "weekly", "🌸")
           ],
           rewards: [
-            r("30 min žaidimų", 50, "🎮"),
-            r("Filmas vakare", 80, "🍿"),
-            r("Ledas", 30, "🍦")
+            mkReward(t("seedReward1"), 50, "🎮"),
+            mkReward(t("seedReward2"), 80, "🍿"),
+            mkReward(t("seedReward3"), 30, "🍦")
           ],
           redemptions: [],
           history: []
@@ -522,15 +951,15 @@
             } else if (res && res.error === "conflict") {
               state = normalizeState(res.state); version = res.version;
               render();
-              toast("Duomenys atnaujinti iš kito telefono");
+              toast(t("dataUpdated"));
             } else if (res && res.error === "bad_code") {
-              toast("Kodas nebegalioja — prisijunk iš naujo");
+              toast(t("codeInvalid"));
               logout();
               return;
             }
           } while (saveQueued);
         } catch (e) {
-          toast("Nepavyko išsaugoti — patikrink internetą");
+          toast(t("saveFail"));
         } finally {
           saving = false; setSyncing(false);
         }
@@ -608,11 +1037,11 @@
           (r) => r.status === "approved" && !(seen.approvedIds || []).includes(r.id)
         );
         if (newRewards.length) {
-          showCelebration("🎁", "Apdovanojimas tavo!",
-            "„" + newRewards[0].rewardTitle + "“ — smagaus laiko, " + state.childName + "!");
+          showCelebration("🎁", t("rewardYours"),
+            t("rewardYoursText", { title: newRewards[0].rewardTitle, name: state.childName }));
         } else if (gained > 0) {
-          showCelebration("⭐", "Šaunuolis, " + state.childName + "!",
-            "Gavai +" + gained + " ⭐ už atliktas užduotis!");
+          showCelebration("⭐", t("wellDoneName", { name: state.childName }),
+            t("gainedText", { n: gained }));
         }
       }
       function showCelebration(emoji, title, text) {
@@ -632,7 +1061,7 @@
             '<div class="celebrate-box">' +
               '<span class="big-emoji">' + emoji + "</span>" +
               "<h2>" + esc(title) + "</h2><p>" + esc(text) + "</p>" +
-              '<button class="btn btn-orange btn-big btn-block" data-action="celebrate-close">Valio! 🎉</button>' +
+              '<button class="btn btn-orange btn-big btn-block" data-action="celebrate-close">' + esc(t("yayBtn")) + "</button>" +
             "</div></div>";
       }
 
@@ -652,7 +1081,7 @@
         openModal(
           "<h2>" + esc(title) + "</h2><p style='font-weight:700;color:var(--ink-soft);margin-top:-6px'>" + esc(text) + "</p>" +
           '<div class="item-actions">' +
-            '<button class="btn btn-ghost" data-action="modal-close">Atšaukti</button>' +
+            '<button class="btn btn-ghost" data-action="modal-close">' + esc(t("cancel")) + "</button>" +
             '<button class="btn btn-orange" id="confirmYes">' + esc(confirmLabel) + "</button>" +
           "</div>"
         );
@@ -663,75 +1092,78 @@
          SCREENS
          ================================================================ */
       function render() {
-        $("#demoBanner").innerHTML = DEMO
-          ? '<div class="demo-banner">🧪 Demo režimas — duomenys tik šiame telefone</div>' : "";
+        $("#demoBanner").innerHTML = demoBannerHtml();
         if (!myRole || !state) return; // auth screens render themselves
+        screen = "app";
         if (myRole === "parent") renderParent(); else renderChild();
       }
 
       /* ---------- login ---------- */
-      function renderLogin(errorMsg) {
-        $("#demoBanner").innerHTML = DEMO
-          ? '<div class="demo-banner">🧪 Demo režimas — duomenys tik šiame telefone</div>' : "";
+      function renderLogin(errorKey) {
+        screen = "login"; authError = errorKey || null;
+        $("#demoBanner").innerHTML = demoBannerHtml();
         $("#app").innerHTML =
           '<div class="auth">' +
+            '<div class="lang-row">' + langToggleHtml() + "</div>" +
             '<div class="logo-badge">⭐</div>' +
-            "<h1>Šeimos užduotys</h1>" +
-            '<p class="sub">Atlik užduotis, rink taškus, gauk apdovanojimus!</p>' +
+            "<h1>" + esc(t("appTitle")) + "</h1>" +
+            '<p class="sub">' + esc(t("loginSub")) + "</p>" +
             '<div class="card">' +
-              (errorMsg ? '<div class="error-box">' + esc(errorMsg) + "</div>" : "") +
+              (errorKey ? '<div class="error-box">' + esc(t(errorKey)) + "</div>" : "") +
               '<form id="loginForm">' +
-                '<div class="field"><label for="codeInput">Tavo kodas</label>' +
+                '<div class="field"><label for="codeInput">' + esc(t("yourCode")) + "</label>" +
                 '<input id="codeInput" class="code-input" type="text" inputmode="text" autocomplete="off" ' +
                 'autocapitalize="off" placeholder="••••" maxlength="24" /></div>' +
-                '<button class="btn btn-green btn-big btn-block" type="submit" id="loginBtn">Prisijungti 🚀</button>' +
+                '<button class="btn btn-green btn-big btn-block" type="submit" id="loginBtn">' + esc(t("loginBtn")) + "</button>" +
               "</form>" +
-              '<p class="hint">Kodą tau duos tėtis arba mama.</p>' +
+              '<p class="hint">' + esc(t("loginHint")) + "</p>" +
             "</div>" +
           "</div>";
         $("#loginForm").addEventListener("submit", async (ev) => {
           ev.preventDefault();
           const code = $("#codeInput").value.trim();
-          if (!code) { renderLogin("Įvesk kodą"); return; }
-          const btn = $("#loginBtn"); btn.disabled = true; btn.textContent = "Jungiamasi…";
+          if (!code) { renderLogin("enterCode"); return; }
+          const btn = $("#loginBtn"); btn.disabled = true; btn.textContent = t("loginConnecting");
           try {
             const res = await rpc("get_state", { p_code: code });
             if (res && res.setup) { renderSetup(); return; }
-            if (res && res.error === "bad_code") { renderLogin("Neteisingas kodas 🙈 Bandyk dar kartą."); return; }
+            if (res && res.error === "bad_code") { renderLogin("badCode"); return; }
             enterApp(code, res);
           } catch (e) {
-            renderLogin("Nepavyko prisijungti. Patikrink internetą ir bandyk dar kartą.");
+            renderLogin("connectFail");
           }
         });
         setTimeout(() => { const i = $("#codeInput"); if (i) i.focus(); }, 60);
       }
 
       /* ---------- first-run setup ---------- */
-      function renderSetup(errorMsg, keep) {
+      function renderSetup(errorKey, keep) {
+        screen = "setup"; authError = errorKey || null;
         keep = keep || {};
         modalEmoji = keep.avatar || "🦖";
-        $("#demoBanner").innerHTML = DEMO
-          ? '<div class="demo-banner">🧪 Demo režimas — duomenys tik šiame telefone</div>' : "";
+        $("#demoBanner").innerHTML = demoBannerHtml();
         $("#app").innerHTML =
           '<div class="auth">' +
+            '<div class="lang-row">' + langToggleHtml() + "</div>" +
             '<div class="logo-badge">⭐</div>' +
-            "<h1>Sveiki atvykę!</h1>" +
-            '<p class="sub">Sukurkite kodus šeimai — vienas tėvams, vienas vaikui.</p>' +
+            "<h1>" + esc(t("setupTitle")) + "</h1>" +
+            '<p class="sub">' + esc(t("setupSub")) + "</p>" +
             '<div class="card">' +
-              (errorMsg ? '<div class="error-box">' + esc(errorMsg) + "</div>" : "") +
+              (errorKey ? '<div class="error-box">' + esc(t(errorKey)) + "</div>" : "") +
               '<form id="setupForm">' +
-                '<div class="field"><label for="setupName">Vaiko vardas</label>' +
+                '<div class="field"><label for="setupName">' + esc(t("childName")) + "</label>" +
                 '<input id="setupName" type="text" value="' + esc(keep.name || "Majus") + '" maxlength="24" /></div>' +
-                '<div class="field"><label>Vaiko avataras</label><div id="setupAvatars">' +
+                '<div class="field"><label>' + esc(t("childAvatar")) + '</label><div id="setupAvatars">' +
                   emojiPickerHtml(AVATARS, modalEmoji) + "</div></div>" +
-                '<div class="field"><label for="setupParent">Tėvų kodas (Edgarui ir Verai)</label>' +
-                '<input id="setupParent" type="text" autocomplete="off" autocapitalize="off" placeholder="pvz. 1234" maxlength="24" /></div>' +
-                '<div class="field"><label for="setupChild">Vaiko kodas</label>' +
-                '<input id="setupChild" type="text" autocomplete="off" autocapitalize="off" placeholder="pvz. 7777" maxlength="24" /></div>' +
-                '<button class="btn btn-green btn-big btn-block" type="submit" id="setupBtn">Pradėti 🎉</button>' +
+                '<div class="field"><label for="setupParent">' + esc(t("parentCodeSetup")) + "</label>" +
+                '<input id="setupParent" type="text" autocomplete="off" autocapitalize="off" placeholder="' +
+                  esc(t("parentCodePlaceholder")) + '" maxlength="24" /></div>' +
+                '<div class="field"><label for="setupChild">' + esc(t("childCode")) + "</label>" +
+                '<input id="setupChild" type="text" autocomplete="off" autocapitalize="off" placeholder="' +
+                  esc(t("childCodePlaceholder")) + '" maxlength="24" /></div>' +
+                '<button class="btn btn-green btn-big btn-block" type="submit" id="setupBtn">' + esc(t("startBtn")) + "</button>" +
               "</form>" +
-              '<p class="hint">Vaiko kodą duokite Majui — su juo jis prisijungs savo telefone. ' +
-              "Tėvų kodą žinokite tik jūs.</p>" +
+              '<p class="hint">' + esc(t("setupHint")) + "</p>" +
             "</div>" +
           "</div>";
         $("#setupForm").addEventListener("submit", async (ev) => {
@@ -741,20 +1173,20 @@
           const child = $("#setupChild").value.trim();
           const avatar = modalEmoji || "🦖";
           if (parent.length < 4 || child.length < 4)
-            return renderSetup("Kodai turi būti bent 4 simbolių.", { name, avatar });
+            return renderSetup("codesMinSetup", { name, avatar });
           if (parent === child)
-            return renderSetup("Tėvų ir vaiko kodai turi skirtis.", { name, avatar });
-          const btn = $("#setupBtn"); btn.disabled = true; btn.textContent = "Kuriama…";
+            return renderSetup("codesDifferSetup", { name, avatar });
+          const btn = $("#setupBtn"); btn.disabled = true; btn.textContent = t("creating");
           try {
             const res = await rpc("setup_codes", {
               p_parent: parent, p_child: child, p_state: seedState(name, avatar)
             });
-            if (res && res.error === "already_setup") { renderLogin("Šeima jau sukurta — prisijunk su savo kodu."); return; }
+            if (res && res.error === "already_setup") { renderLogin("alreadySetupMsg"); return; }
             const login = await rpc("get_state", { p_code: parent });
             enterApp(parent, login);
-            toast("Šeima sukurta! 🎉");
+            toast(t("familyCreated"));
           } catch (e) {
-            renderSetup("Nepavyko sukurti. Patikrink internetą ir bandyk dar kartą.", { name, avatar });
+            renderSetup("setupFail", { name, avatar });
           }
         });
       }
@@ -788,7 +1220,7 @@
       function historyHtml(list, limit) {
         const items = limit ? list.slice(0, limit) : list;
         if (!items.length)
-          return '<div class="empty"><span class="big">🌱</span>Dar tuščia — pirmi taškai jau pakeliui!</div>';
+          return '<div class="empty"><span class="big">🌱</span>' + esc(t("historyEmpty")) + "</div>";
         return items.map((h) =>
           '<div class="hist-row">' +
             '<span class="hist-delta ' + (h.delta >= 0 ? "hist-plus" : "hist-minus") + '">' +
@@ -798,13 +1230,13 @@
           "</div>"
         ).join("");
       }
-      function statusPill(t) {
-        const s = childTaskState(t);
-        if (s === "pending") return '<span class="status-pill status-pending">⏳ Laukia patvirtinimo</span>';
-        if (s === "done") return '<span class="status-pill status-done">✅ Atlikta' +
-          (t.doneDate ? " · " + esc(fmtDate(t.doneDate)) : "") + "</span>";
-        if (t.status === "done") return '<span class="status-pill status-available">🔁 Vėl prieinama</span>';
-        return '<span class="status-pill status-available">🟢 Prieinama</span>';
+      function statusPill(task) {
+        const s = childTaskState(task);
+        if (s === "pending") return '<span class="status-pill status-pending">' + esc(t("statusPending")) + "</span>";
+        if (s === "done") return '<span class="status-pill status-done">' + esc(t("statusDone")) +
+          (task.doneDate ? " · " + esc(fmtDate(task.doneDate)) : "") + "</span>";
+        if (task.status === "done") return '<span class="status-pill status-available">' + esc(t("statusAgain")) + "</span>";
+        return '<span class="status-pill status-available">' + esc(t("statusAvailable")) + "</span>";
       }
 
       /* ================================================================
@@ -813,25 +1245,26 @@
       function renderParent() {
         const pending = pendingCount();
         let body = "";
+        body += '<div class="lang-row">' + langToggleHtml() + "</div>";
         body +=
           '<div class="topbar">' +
             '<div class="avatar-ring"><div class="inner">' + esc(state.avatar) + "</div></div>" +
             '<div class="who"><div class="name">' + esc(state.childName) + "</div>" +
-            '<div class="role">Tėvų vaizdas 👨‍👩‍👦</div></div>' +
+            '<div class="role">' + esc(t("parentRole")) + "</div></div>" +
             '<span class="star-badge" style="font-size:21px;padding:8px 18px">⭐ ' + state.points + "</span>" +
           "</div>";
 
         if (activeTab === "tasks") body += parentTasksTab();
         else if (activeTab === "rewards") body += parentRewardsTab();
         else if (activeTab === "history")
-          body += '<h2 class="section-title">📜 Istorija</h2>' + historyHtml(state.history);
+          body += '<h2 class="section-title">' + esc(t("historyTitle")) + "</h2>" + historyHtml(state.history);
         else if (activeTab === "settings") body += parentSettingsTab();
 
         $("#app").innerHTML = '<div class="wrap">' + body + "</div>" + tabbarHtml([
-          { id: "tasks", emoji: "🧹", label: "Užduotys", badge: pending || 0 },
-          { id: "rewards", emoji: "🎁", label: "Apdovanojimai" },
-          { id: "history", emoji: "📜", label: "Istorija" },
-          { id: "settings", emoji: "⚙️", label: "Nustatymai" }
+          { id: "tasks", emoji: "🧹", label: t("tabTasks"), badge: pending || 0 },
+          { id: "rewards", emoji: "🎁", label: t("tabRewards") },
+          { id: "history", emoji: "📜", label: t("tabHistory") },
+          { id: "settings", emoji: "⚙️", label: t("tabSettings") }
         ]);
         wireParentForms();
       }
@@ -842,120 +1275,124 @@
         const pendingReds = state.redemptions.filter((r) => r.status === "pending");
 
         if (pendingTasks.length || pendingReds.length) {
-          html += '<h2 class="section-title">🔔 Laukia patvirtinimo <span class="badge-count">' +
+          html += '<h2 class="section-title">' + esc(t("approvalsTitle")) + ' <span class="badge-count">' +
             (pendingTasks.length + pendingReds.length) + "</span></h2>";
-          html += pendingTasks.map((t) =>
+          html += pendingTasks.map((task) =>
             '<div class="item-card approval-card"><div class="item-row">' +
-              '<div class="chip" style="background:' + chipColor(t.id) + '">' + esc(t.emoji) + "</div>" +
-              '<div class="item-main"><div class="item-title">' + esc(t.title) + "</div>" +
-              '<div class="item-meta">' + esc(state.childName) + " sako: padariau!</div></div>" +
-              '<span class="star-badge">⭐ ' + t.points + "</span></div>" +
+              '<div class="chip" style="background:' + chipColor(task.id) + '">' + esc(task.emoji) + "</div>" +
+              '<div class="item-main"><div class="item-title">' + esc(task.title) + "</div>" +
+              '<div class="item-meta">' + esc(t("saysDone", { name: state.childName })) + "</div></div>" +
+              '<span class="star-badge">⭐ ' + task.points + "</span></div>" +
               '<div class="item-actions">' +
-                '<button class="btn btn-ghost" data-action="reject-task" data-id="' + t.id + '">Atmesti</button>' +
-                '<button class="btn btn-green" data-action="approve-task" data-id="' + t.id + '">Patvirtinti ✅</button>' +
+                '<button class="btn btn-ghost" data-action="reject-task" data-id="' + task.id + '">' + esc(t("reject")) + "</button>" +
+                '<button class="btn btn-green" data-action="approve-task" data-id="' + task.id + '">' + esc(t("approve")) + "</button>" +
               "</div></div>"
           ).join("");
           html += pendingReds.map((r) =>
             '<div class="item-card approval-card"><div class="item-row">' +
               '<div class="chip" style="background:' + chipColor(r.id) + '">🎁</div>' +
               '<div class="item-main"><div class="item-title">' + esc(r.rewardTitle) + "</div>" +
-              '<div class="item-meta">' + esc(state.childName) + " nori šio apdovanojimo</div></div>" +
+              '<div class="item-meta">' + esc(t("wantsReward", { name: state.childName })) + "</div></div>" +
               '<span class="star-badge">⭐ ' + r.cost + "</span></div>" +
               '<div class="item-actions">' +
-                '<button class="btn btn-ghost" data-action="reject-red" data-id="' + r.id + '">Atmesti</button>' +
-                '<button class="btn btn-orange" data-action="approve-red" data-id="' + r.id + '">Duoti 🎁</button>' +
+                '<button class="btn btn-ghost" data-action="reject-red" data-id="' + r.id + '">' + esc(t("reject")) + "</button>" +
+                '<button class="btn btn-orange" data-action="approve-red" data-id="' + r.id + '">' + esc(t("giveReward")) + "</button>" +
               "</div></div>"
           ).join("");
         }
 
         html +=
-          '<h2 class="section-title">⭐ Taškai</h2>' +
+          '<h2 class="section-title">' + esc(t("pointsTitle")) + "</h2>" +
           '<div class="card">' +
             '<div class="manual-grid">' +
-              '<div class="field manual-amount"><label for="manualAmount">Kiekis</label>' +
+              '<div class="field manual-amount"><label for="manualAmount">' + esc(t("amount")) + "</label>" +
               '<input id="manualAmount" type="number" inputmode="numeric" min="1" max="999" placeholder="5" /></div>' +
-              '<div class="field"><label for="manualReason">Priežastis</label>' +
-              '<input id="manualReason" type="text" maxlength="60" placeholder="pvz. geras elgesys" /></div>' +
+              '<div class="field"><label for="manualReason">' + esc(t("reason")) + "</label>" +
+              '<input id="manualReason" type="text" maxlength="60" placeholder="' + esc(t("reasonPlaceholder")) + '" /></div>' +
             "</div>" +
             '<div class="item-actions">' +
-              '<button class="btn btn-danger-soft" data-action="manual-sub">➖ Atimti taškų</button>' +
-              '<button class="btn btn-soft" data-action="manual-add">➕ Pridėti taškų</button>' +
+              '<button class="btn btn-danger-soft" data-action="manual-sub">' + esc(t("takePoints")) + "</button>" +
+              '<button class="btn btn-soft" data-action="manual-add">' + esc(t("addPoints")) + "</button>" +
             "</div></div>";
 
-        html += '<h2 class="section-title">🧹 Užduotys</h2>';
+        html += '<h2 class="section-title">' + esc(t("tasksTitle")) + "</h2>";
         if (!state.tasks.length)
-          html += '<div class="empty"><span class="big">🧹</span>Užduočių dar nėra — sukurk pirmą!</div>';
-        html += state.tasks.map((t) =>
+          html += '<div class="empty"><span class="big">🧹</span>' + esc(t("noTasksParent")) + "</div>";
+        html += state.tasks.map((task) =>
           '<div class="item-card"><div class="item-row">' +
-            '<div class="chip" style="background:' + chipColor(t.id) + '">' + esc(t.emoji) + "</div>" +
-            '<div class="item-main"><div class="item-title">' + esc(t.title) + "</div>" +
-              (t.desc ? '<div class="item-desc">' + esc(t.desc) + "</div>" : "") +
-              '<div class="item-meta">' + REPEAT_LABELS[t.repeat] + "</div>" + statusPill(t) +
+            '<div class="chip" style="background:' + chipColor(task.id) + '">' + esc(task.emoji) + "</div>" +
+            '<div class="item-main"><div class="item-title">' + esc(task.title) + "</div>" +
+              (task.desc ? '<div class="item-desc">' + esc(task.desc) + "</div>" : "") +
+              '<div class="item-meta">' + esc(repeatLabel(task.repeat)) + "</div>" + statusPill(task) +
             "</div>" +
             '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">' +
-              '<span class="star-badge">⭐ ' + t.points + "</span>" +
+              '<span class="star-badge">⭐ ' + task.points + "</span>" +
               '<div class="mini-actions">' +
-                (t.status === "done"
-                  ? '<button class="icon-btn" data-action="reset-task" data-id="' + t.id + '" aria-label="Grąžinti užduotį" title="Grąžinti">↩️</button>' : "") +
-                '<button class="icon-btn" data-action="edit-task" data-id="' + t.id + '" aria-label="Redaguoti">✏️</button>' +
-                '<button class="icon-btn" data-action="delete-task" data-id="' + t.id + '" aria-label="Ištrinti">🗑️</button>' +
+                (task.status === "done"
+                  ? '<button class="icon-btn" data-action="reset-task" data-id="' + task.id + '" aria-label="' + esc(t("resetTaskAria")) + '" title="' + esc(t("resetTaskTitle")) + '">↩️</button>' : "") +
+                '<button class="icon-btn" data-action="edit-task" data-id="' + task.id + '" aria-label="' + esc(t("editAria")) + '">✏️</button>' +
+                '<button class="icon-btn" data-action="delete-task" data-id="' + task.id + '" aria-label="' + esc(t("deleteAria")) + '">🗑️</button>' +
               "</div></div>" +
           "</div></div>"
         ).join("");
-        html += '<button class="btn btn-green btn-block btn-big" data-action="add-task">➕ Nauja užduotis</button>';
+        html += '<button class="btn btn-green btn-block btn-big" data-action="add-task">' + esc(t("newTaskBtn")) + "</button>";
         return html;
       }
 
       function parentRewardsTab() {
-        let html = '<h2 class="section-title">🎁 Apdovanojimai</h2>';
+        let html = '<h2 class="section-title">' + esc(t("rewardsTitle")) + "</h2>";
         if (!state.rewards.length)
-          html += '<div class="empty"><span class="big">🎁</span>Apdovanojimų dar nėra — sukurk pirmą!</div>';
+          html += '<div class="empty"><span class="big">🎁</span>' + esc(t("noRewardsParent")) + "</div>";
         html += state.rewards.map((r) =>
           '<div class="item-card"><div class="item-row">' +
             '<div class="chip" style="background:' + chipColor(r.id) + '">' + esc(r.emoji) + "</div>" +
             '<div class="item-main"><div class="item-title">' + esc(r.title) + "</div>" +
             '<div class="item-meta">' +
-              (state.points >= r.cost ? "✅ " + esc(state.childName) + " jau gali įsigyti"
-                                       : "Dar trūksta " + (r.cost - state.points) + " ⭐") +
+              esc(state.points >= r.cost ? t("canAfford", { name: state.childName })
+                                         : t("stillNeeds", { n: r.cost - state.points })) +
             "</div></div>" +
             '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">' +
               '<span class="star-badge">⭐ ' + r.cost + "</span>" +
               '<div class="mini-actions">' +
-                '<button class="icon-btn" data-action="edit-reward" data-id="' + r.id + '" aria-label="Redaguoti">✏️</button>' +
-                '<button class="icon-btn" data-action="delete-reward" data-id="' + r.id + '" aria-label="Ištrinti">🗑️</button>' +
+                '<button class="icon-btn" data-action="edit-reward" data-id="' + r.id + '" aria-label="' + esc(t("editAria")) + '">✏️</button>' +
+                '<button class="icon-btn" data-action="delete-reward" data-id="' + r.id + '" aria-label="' + esc(t("deleteAria")) + '">🗑️</button>' +
               "</div></div>" +
           "</div></div>"
         ).join("");
-        html += '<button class="btn btn-orange btn-block btn-big" data-action="add-reward">➕ Naujas apdovanojimas</button>';
+        html += '<button class="btn btn-orange btn-block btn-big" data-action="add-reward">' + esc(t("newRewardBtn")) + "</button>";
         return html;
       }
 
       function parentSettingsTab() {
         return (
-          '<h2 class="section-title">⚙️ Nustatymai</h2>' +
+          '<h2 class="section-title">' + esc(t("settingsTitle")) + "</h2>" +
           '<div class="card">' +
-            '<div class="field"><label for="setName">Vaiko vardas</label>' +
-            '<input id="setName" type="text" value="' + esc(state.childName) + '" maxlength="24" /></div>' +
-            '<div class="field"><label>Vaiko avataras</label>' +
-            '<div id="settingsAvatars">' + emojiPickerHtml(AVATARS, state.avatar) + "</div></div>" +
-            '<button class="btn btn-green btn-block" data-action="save-profile">Išsaugoti</button>' +
+            '<h3 class="chunky" style="margin:0 0 6px;font-size:21px">' + esc(t("languageTitle")) + "</h3>" +
+            '<p style="margin:0 0 14px;color:var(--ink-soft);font-weight:700">' + esc(t("languageHelp")) + "</p>" +
+            langToggleHtml() +
           "</div>" +
           '<div class="card">' +
-            '<h3 class="chunky" style="margin:0 0 6px;font-size:21px">🔑 Kodai</h3>' +
-            '<p style="margin:0 0 14px;color:var(--ink-soft);font-weight:700">Įvesk abu naujus kodus. ' +
-            "Vaiko kodą duok vaikui, tėvų — tik sau ir Verai.</p>" +
-            '<div class="field"><label for="newParentCode">Naujas tėvų kodas</label>' +
+            '<div class="field"><label for="setName">' + esc(t("childName")) + "</label>" +
+            '<input id="setName" type="text" value="' + esc(state.childName) + '" maxlength="24" /></div>' +
+            '<div class="field"><label>' + esc(t("childAvatar")) + "</label>" +
+            '<div id="settingsAvatars">' + emojiPickerHtml(AVATARS, state.avatar) + "</div></div>" +
+            '<button class="btn btn-green btn-block" data-action="save-profile">' + esc(t("save")) + "</button>" +
+          "</div>" +
+          '<div class="card">' +
+            '<h3 class="chunky" style="margin:0 0 6px;font-size:21px">' + esc(t("codesTitle")) + "</h3>" +
+            '<p style="margin:0 0 14px;color:var(--ink-soft);font-weight:700">' + esc(t("codesHelp")) + "</p>" +
+            '<div class="field"><label for="newParentCode">' + esc(t("newParentCode")) + "</label>" +
             '<input id="newParentCode" type="text" autocomplete="off" autocapitalize="off" maxlength="24" /></div>' +
-            '<div class="field"><label for="newChildCode">Naujas vaiko kodas</label>' +
+            '<div class="field"><label for="newChildCode">' + esc(t("newChildCode")) + "</label>" +
             '<input id="newChildCode" type="text" autocomplete="off" autocapitalize="off" maxlength="24" /></div>' +
-            '<button class="btn btn-soft btn-block" data-action="change-codes">Pakeisti kodus</button>' +
+            '<button class="btn btn-soft btn-block" data-action="change-codes">' + esc(t("changeCodesBtn")) + "</button>" +
           "</div>" +
           (DEMO
-            ? '<div class="card"><h3 class="chunky" style="margin:0 0 6px;font-size:21px">🧪 Demo</h3>' +
-              '<p style="margin:0 0 14px;color:var(--ink-soft);font-weight:700">Išvalyti demo duomenis šiame telefone ir pradėti iš naujo.</p>' +
-              '<button class="btn btn-danger-soft btn-block" data-action="demo-reset">Išvalyti demo duomenis</button></div>'
+            ? '<div class="card"><h3 class="chunky" style="margin:0 0 6px;font-size:21px">' + esc(t("demoTitle")) + "</h3>" +
+              '<p style="margin:0 0 14px;color:var(--ink-soft);font-weight:700">' + esc(t("demoHelp")) + "</p>" +
+              '<button class="btn btn-danger-soft btn-block" data-action="demo-reset">' + esc(t("demoClearBtn")) + "</button></div>"
             : "") +
-          '<button class="btn btn-ghost btn-block btn-big" data-action="logout">Atsijungti 👋</button>'
+          '<button class="btn btn-ghost btn-block btn-big" data-action="logout">' + esc(t("logoutBtn")) + "</button>"
         );
       }
       function wireParentForms() { /* settings avatar picker uses global delegation */ }
@@ -966,44 +1403,44 @@
         task = task || { title: "", desc: "", points: 10, repeat: "daily", emoji: "🧹" };
         modalEmoji = task.emoji;
         openModal(
-          "<h2>" + (isEdit ? "✏️ Redaguoti užduotį" : "➕ Nauja užduotis") + "</h2>" +
+          "<h2>" + esc(t(isEdit ? "editTaskTitle" : "newTaskTitle")) + "</h2>" +
           '<form id="taskForm">' +
-            '<div class="field"><label for="tfTitle">Pavadinimas</label>' +
-            '<input id="tfTitle" type="text" value="' + esc(task.title) + '" maxlength="60" placeholder="pvz. Susitvarkyti kambarį" /></div>' +
-            '<div class="field"><label for="tfDesc">Aprašymas (nebūtina)</label>' +
-            '<textarea id="tfDesc" maxlength="160" placeholder="Ką tiksliai reikia padaryti?">' + esc(task.desc || "") + "</textarea></div>" +
+            '<div class="field"><label for="tfTitle">' + esc(t("titleLabel")) + "</label>" +
+            '<input id="tfTitle" type="text" value="' + esc(task.title) + '" maxlength="60" placeholder="' + esc(t("taskTitlePlaceholder")) + '" /></div>' +
+            '<div class="field"><label for="tfDesc">' + esc(t("descLabel")) + "</label>" +
+            '<textarea id="tfDesc" maxlength="160" placeholder="' + esc(t("descPlaceholder")) + '">' + esc(task.desc || "") + "</textarea></div>" +
             '<div class="manual-grid">' +
-              '<div class="field"><label for="tfPoints">Taškai ⭐</label>' +
+              '<div class="field"><label for="tfPoints">' + esc(t("pointsLabel")) + "</label>" +
               '<input id="tfPoints" type="number" inputmode="numeric" min="1" max="999" value="' + task.points + '" /></div>' +
-              '<div class="field"><label for="tfRepeat">Kartojimas</label>' +
+              '<div class="field"><label for="tfRepeat">' + esc(t("repeatLabel")) + "</label>" +
               '<select id="tfRepeat">' +
-                '<option value="once"' + (task.repeat === "once" ? " selected" : "") + ">Vienkartinė</option>" +
-                '<option value="daily"' + (task.repeat === "daily" ? " selected" : "") + ">Kasdien</option>" +
-                '<option value="weekly"' + (task.repeat === "weekly" ? " selected" : "") + ">Kas savaitę</option>" +
+                '<option value="once"' + (task.repeat === "once" ? " selected" : "") + ">" + esc(t("repeatOnce")) + "</option>" +
+                '<option value="daily"' + (task.repeat === "daily" ? " selected" : "") + ">" + esc(t("repeatDaily")) + "</option>" +
+                '<option value="weekly"' + (task.repeat === "weekly" ? " selected" : "") + ">" + esc(t("repeatWeekly")) + "</option>" +
               "</select></div>" +
             "</div>" +
-            '<div class="field" style="margin-top:14px"><label>Paveikslėlis</label>' +
+            '<div class="field" style="margin-top:14px"><label>' + esc(t("pictureLabel")) + "</label>" +
             emojiPickerHtml(TASK_EMOJIS, modalEmoji) + "</div>" +
             '<div class="item-actions">' +
-              '<button type="button" class="btn btn-ghost" data-action="modal-close">Atšaukti</button>' +
-              '<button type="submit" class="btn btn-green">' + (isEdit ? "Išsaugoti" : "Sukurti 🎉") + "</button>" +
+              '<button type="button" class="btn btn-ghost" data-action="modal-close">' + esc(t("cancel")) + "</button>" +
+              '<button type="submit" class="btn btn-green">' + esc(t(isEdit ? "save" : "createTaskBtn")) + "</button>" +
             "</div></form>"
         );
         $("#taskForm").addEventListener("submit", (ev) => {
           ev.preventDefault();
           const title = $("#tfTitle").value.trim();
           const points = Math.max(1, Math.min(999, parseInt($("#tfPoints").value, 10) || 0));
-          if (!title) { toast("Įvesk užduoties pavadinimą"); return; }
+          if (!title) { toast(t("enterTaskTitle")); return; }
           const data = {
             title, desc: $("#tfDesc").value.trim(), points,
             repeat: $("#tfRepeat").value, emoji: modalEmoji || "🧹"
           };
           closeModal();
           mutate((s) => {
-            if (isEdit) Object.assign(s.tasks.find((t) => t.id === task.id), data);
+            if (isEdit) Object.assign(s.tasks.find((x) => x.id === task.id), data);
             else s.tasks.push(Object.assign({ id: uid(), status: "available", doneDate: null }, data));
           });
-          toast(isEdit ? "Užduotis atnaujinta ✅" : "Užduotis sukurta 🎉");
+          toast(t(isEdit ? "taskUpdated" : "taskCreated"));
         });
       }
       function rewardFormModal(reward) {
@@ -1011,30 +1448,30 @@
         reward = reward || { title: "", cost: 50, emoji: "🎮" };
         modalEmoji = reward.emoji;
         openModal(
-          "<h2>" + (isEdit ? "✏️ Redaguoti apdovanojimą" : "➕ Naujas apdovanojimas") + "</h2>" +
+          "<h2>" + esc(t(isEdit ? "editRewardTitle" : "newRewardTitle")) + "</h2>" +
           '<form id="rewardForm">' +
-            '<div class="field"><label for="rfTitle">Pavadinimas</label>' +
-            '<input id="rfTitle" type="text" value="' + esc(reward.title) + '" maxlength="60" placeholder="pvz. 30 min žaidimų" /></div>' +
-            '<div class="field"><label for="rfCost">Kaina taškais ⭐</label>' +
+            '<div class="field"><label for="rfTitle">' + esc(t("titleLabel")) + "</label>" +
+            '<input id="rfTitle" type="text" value="' + esc(reward.title) + '" maxlength="60" placeholder="' + esc(t("rewardTitlePlaceholder")) + '" /></div>' +
+            '<div class="field"><label for="rfCost">' + esc(t("costLabel")) + "</label>" +
             '<input id="rfCost" type="number" inputmode="numeric" min="1" max="9999" value="' + reward.cost + '" /></div>' +
-            '<div class="field"><label>Paveikslėlis</label>' + emojiPickerHtml(REWARD_EMOJIS, modalEmoji) + "</div>" +
+            '<div class="field"><label>' + esc(t("pictureLabel")) + "</label>" + emojiPickerHtml(REWARD_EMOJIS, modalEmoji) + "</div>" +
             '<div class="item-actions">' +
-              '<button type="button" class="btn btn-ghost" data-action="modal-close">Atšaukti</button>' +
-              '<button type="submit" class="btn btn-orange">' + (isEdit ? "Išsaugoti" : "Sukurti 🎁") + "</button>" +
+              '<button type="button" class="btn btn-ghost" data-action="modal-close">' + esc(t("cancel")) + "</button>" +
+              '<button type="submit" class="btn btn-orange">' + esc(t(isEdit ? "save" : "createRewardBtn")) + "</button>" +
             "</div></form>"
         );
         $("#rewardForm").addEventListener("submit", (ev) => {
           ev.preventDefault();
           const title = $("#rfTitle").value.trim();
           const cost = Math.max(1, Math.min(9999, parseInt($("#rfCost").value, 10) || 0));
-          if (!title) { toast("Įvesk apdovanojimo pavadinimą"); return; }
+          if (!title) { toast(t("enterRewardTitle")); return; }
           const data = { title, cost, emoji: modalEmoji || "🎁" };
           closeModal();
           mutate((s) => {
-            if (isEdit) Object.assign(s.rewards.find((r) => r.id === reward.id), data);
+            if (isEdit) Object.assign(s.rewards.find((x) => x.id === reward.id), data);
             else s.rewards.push(Object.assign({ id: uid() }, data));
           });
-          toast(isEdit ? "Apdovanojimas atnaujintas ✅" : "Apdovanojimas sukurtas 🎁");
+          toast(t(isEdit ? "rewardUpdated" : "rewardCreated"));
         });
       }
 
@@ -1049,27 +1486,26 @@
         const streak = streakDays();
 
         let body =
+          '<div class="lang-row">' + langToggleHtml() + "</div>" +
           '<div class="topbar">' +
-            '<button class="avatar-ring big" data-action="child-avatar" aria-label="Keisti avatarą" style="padding:4px">' +
+            '<button class="avatar-ring big" data-action="child-avatar" aria-label="' + esc(t("changeAvatarAria")) + '" style="padding:4px">' +
               '<span class="inner">' + esc(state.avatar) + "</span></button>" +
-            '<div class="who"><div class="name" style="font-size:32px">Labas, ' + esc(state.childName) + "! 👋</div>" +
-            '<div class="role">Paspausk avatarą, jei nori jį pakeisti</div></div>' +
-            '<button class="icon-btn" data-action="logout" aria-label="Atsijungti" title="Atsijungti">👋</button>' +
+            '<div class="who"><div class="name" style="font-size:32px">' + esc(t("hello", { name: state.childName })) + "</div>" +
+            '<div class="role">' + esc(t("tapAvatarHint")) + "</div></div>" +
+            '<button class="icon-btn" data-action="logout" aria-label="' + esc(t("logoutAria")) + '" title="' + esc(t("logoutAria")) + '">👋</button>' +
           "</div>" +
           '<div class="points-hero">' +
-            '<div class="label">Tavo taškai</div>' +
+            '<div class="label">' + esc(t("yourPoints")) + "</div>" +
             '<div class="amount"><span class="star">⭐</span> ' + state.points + "</div>" +
             '<div class="hero-stats">' +
-              '<span class="hero-stat">✅ Šiandien atlikta: ' + doneToday + " " +
-                (doneToday === 1 ? "užduotis" : "užduočių") + "</span>" +
-              (streak > 0 ? '<span class="hero-stat">🔥 Serija: ' + streak + " " +
-                (streak === 1 ? "diena" : "dienos") + "</span>" : "") +
+              '<span class="hero-stat">' + esc(t(doneToday === 1 ? "doneTodayOne" : "doneTodayMany", { n: doneToday })) + "</span>" +
+              (streak > 0 ? '<span class="hero-stat">' + esc(t(streak === 1 ? "streakOne" : "streakMany", { n: streak })) + "</span>" : "") +
             "</div>" +
             '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
             '<div class="progress-label">' +
-              (totalToday === 0 ? "Šiandien užduočių nėra — ilsėkis! 🌈"
-                : pct >= 100 ? "Visos užduotys atliktos! Tu čempionas! 🏆"
-                : "Šiandienos pažanga: " + state.tasks.filter(doneThisPeriod).length + " iš " + totalToday) +
+              esc(totalToday === 0 ? t("progressNone")
+                : pct >= 100 ? t("progressAll")
+                : t("progressSome", { done: state.tasks.filter(doneThisPeriod).length, total: totalToday })) +
             "</div>" +
           "</div>";
 
@@ -1077,47 +1513,47 @@
         else body += childRewardsTab();
 
         $("#app").innerHTML = '<div class="wrap">' + body + "</div>" + tabbarHtml([
-          { id: "tasks", emoji: "🧹", label: "Užduotys" },
-          { id: "rewards", emoji: "🎁", label: "Apdovanojimai" }
+          { id: "tasks", emoji: "🧹", label: t("tabTasks") },
+          { id: "rewards", emoji: "🎁", label: t("tabRewards") }
         ]);
       }
 
       function childTasksTab() {
         const todo = state.tasks.filter((t) => childTaskState(t) !== "done");
         const done = state.tasks.filter(doneThisPeriod);
-        let html = '<h2 class="section-title">🎯 Tavo užduotys</h2>';
+        let html = '<h2 class="section-title">' + esc(t("childTasksTitle")) + "</h2>";
         if (!todo.length && !done.length)
-          html += '<div class="empty"><span class="big">🌈</span>Užduočių nėra. Paklausk tėvų!</div>';
+          html += '<div class="empty"><span class="big">🌈</span>' + esc(t("noTasksChild")) + "</div>";
         else if (!todo.length)
-          html += '<div class="empty"><span class="big">🏆</span>Viskas atlikta! Šaunuolis!</div>';
-        html += todo.map((t) => {
-          const pending = t.status === "pending";
+          html += '<div class="empty"><span class="big">🏆</span>' + esc(t("allDoneChild")) + "</div>";
+        html += todo.map((task) => {
+          const pending = task.status === "pending";
           return '<div class="item-card' + (pending ? " muted-card" : "") + '">' +
             (pending ? '<span class="stamp">⏳</span>' : "") +
             '<div class="item-row">' +
-              '<div class="chip" style="background:' + chipColor(t.id) + '">' + esc(t.emoji) + "</div>" +
-              '<div class="item-main"><div class="item-title" style="font-size:23px">' + esc(t.title) + "</div>" +
-                (t.desc ? '<div class="item-desc">' + esc(t.desc) + "</div>" : "") +
+              '<div class="chip" style="background:' + chipColor(task.id) + '">' + esc(task.emoji) + "</div>" +
+              '<div class="item-main"><div class="item-title" style="font-size:23px">' + esc(task.title) + "</div>" +
+                (task.desc ? '<div class="item-desc">' + esc(task.desc) + "</div>" : "") +
               "</div>" +
-              '<span class="star-badge" style="font-size:19px">⭐ ' + t.points + "</span>" +
+              '<span class="star-badge" style="font-size:19px">⭐ ' + task.points + "</span>" +
             "</div>" +
             (pending
-              ? '<div class="pending-note">Laukia patvirtinimo ⏳</div>'
+              ? '<div class="pending-note">' + esc(t("pendingNote")) + "</div>"
               : '<button class="btn btn-green btn-block btn-big" style="margin-top:14px" data-action="child-done" data-id="' +
-                t.id + '">Padariau! ✅</button>') +
+                task.id + '">' + esc(t("didItBtn")) + "</button>") +
           "</div>";
         }).join("");
 
         if (done.length) {
-          html += '<h2 class="section-title">🎉 Jau padaryta</h2>';
-          html += done.map((t) =>
+          html += '<h2 class="section-title">' + esc(t("alreadyDoneTitle")) + "</h2>";
+          html += done.map((task) =>
             '<div class="item-card muted-card"><span class="stamp">⭐</span>' +
               '<div class="item-row">' +
-                '<div class="chip" style="background:' + chipColor(t.id) + '">' + esc(t.emoji) + "</div>" +
-                '<div class="item-main"><div class="item-title" style="font-size:23px">' + esc(t.title) + "</div></div>" +
-                '<span class="star-badge" style="font-size:19px">⭐ ' + t.points + "</span>" +
+                '<div class="chip" style="background:' + chipColor(task.id) + '">' + esc(task.emoji) + "</div>" +
+                '<div class="item-main"><div class="item-title" style="font-size:23px">' + esc(task.title) + "</div></div>" +
+                '<span class="star-badge" style="font-size:19px">⭐ ' + task.points + "</span>" +
               "</div>" +
-              '<div class="done-note">Padaryta! ✅ Taškai gauti</div>' +
+              '<div class="done-note">' + esc(t("doneNote")) + "</div>" +
             "</div>"
           ).join("");
         }
@@ -1125,9 +1561,9 @@
       }
 
       function childRewardsTab() {
-        let html = '<h2 class="section-title">🎁 Apdovanojimų parduotuvė</h2>';
+        let html = '<h2 class="section-title">' + esc(t("shopTitle")) + "</h2>";
         if (!state.rewards.length)
-          html += '<div class="empty"><span class="big">🎁</span>Apdovanojimų dar nėra.</div>';
+          html += '<div class="empty"><span class="big">🎁</span>' + esc(t("noRewardsChild")) + "</div>";
         html += state.rewards.map((r) => {
           const pending = state.redemptions.some(
             (x) => x.status === "pending" && (x.rewardId === r.id || (!x.rewardId && x.rewardTitle === r.title))
@@ -1141,33 +1577,33 @@
               '<span class="star-badge" style="font-size:19px">⭐ ' + r.cost + "</span>" +
             "</div>" +
             (pending
-              ? '<div class="pending-note">Laukia patvirtinimo ⏳</div>'
+              ? '<div class="pending-note">' + esc(t("pendingNote")) + "</div>"
               : afford
                 ? '<button class="btn btn-orange btn-block btn-big" style="margin-top:14px" data-action="child-want" data-id="' +
-                  r.id + '">Noriu! 🎁</button>'
+                  r.id + '">' + esc(t("wantBtn")) + "</button>"
                 : '<div class="reward-progress"><div style="width:' + pct + '%"></div></div>' +
-                  '<div class="need-note">Dar trūksta ' + (r.cost - state.points) + " ⭐ — tu gali!</div>" +
-                  '<button class="btn btn-ghost btn-block btn-big" style="margin-top:10px" disabled>Noriu! 🎁</button>') +
+                  '<div class="need-note">' + esc(t("needMore", { n: r.cost - state.points })) + "</div>" +
+                  '<button class="btn btn-ghost btn-block btn-big" style="margin-top:10px" disabled>' + esc(t("wantBtn")) + "</button>") +
           "</div>";
         }).join("");
-        html += '<h2 class="section-title">📜 Mano istorija</h2>' + historyHtml(state.history, 10);
+        html += '<h2 class="section-title">' + esc(t("myHistoryTitle")) + "</h2>" + historyHtml(state.history, 10);
         return html;
       }
 
       function avatarPickerModal() {
         modalEmoji = state.avatar;
         openModal(
-          "<h2>😀 Pasirink avatarą</h2>" + emojiPickerHtml(AVATARS, modalEmoji) +
+          "<h2>" + esc(t("pickAvatarTitle")) + "</h2>" + emojiPickerHtml(AVATARS, modalEmoji) +
           '<div class="item-actions">' +
-            '<button class="btn btn-ghost" data-action="modal-close">Atšaukti</button>' +
-            '<button class="btn btn-green" id="avatarSave">Pasirinkti ✅</button>' +
+            '<button class="btn btn-ghost" data-action="modal-close">' + esc(t("cancel")) + "</button>" +
+            '<button class="btn btn-green" id="avatarSave">' + esc(t("chooseBtn")) + "</button>" +
           "</div>"
         );
         $("#avatarSave").addEventListener("click", () => {
           const picked = modalEmoji;
           closeModal();
           mutate((s) => { s.avatar = picked; });
-          toast("Naujas avataras! " + picked);
+          toast(t("newAvatarToast", { emoji: picked }));
         });
       }
 
@@ -1188,13 +1624,14 @@
         if (action === "celebrate-close") { $("#celebrateRoot").innerHTML = ""; return; }
         if (action === "logout") return logout();
         if (action === "tab") { activeTab = el.dataset.tab; render(); window.scrollTo(0, 0); return; }
+        if (action === "lang") { setLang(el.dataset.lang); return; }
 
         if (action === "emoji-pick") {
           modalEmoji = el.dataset.emoji;
           const grid = el.closest(".emoji-grid");
           if (grid) grid.querySelectorAll(".emoji-opt").forEach((b) =>
             b.classList.toggle("selected", b.dataset.emoji === modalEmoji));
-          // Parent settings picker saves together with the name via "Išsaugoti".
+          // Parent settings picker saves together with the name via the Save button.
           return;
         }
 
@@ -1207,7 +1644,7 @@
             s.points += t.points;
             addHistory(s, t.title, t.points, "task");
           });
-          toast("Patvirtinta! Taškai pridėti ⭐");
+          toast(t("approvedToast"));
           return;
         }
         if (action === "reject-task") {
@@ -1215,14 +1652,14 @@
             const t = s.tasks.find((x) => x.id === id);
             if (t) { t.status = "available"; t.doneDate = null; }
           });
-          toast("Užduotis grąžinta");
+          toast(t("taskReturnedToast"));
           return;
         }
         if (action === "approve-red") {
           const r = state.redemptions.find((x) => x.id === id);
           if (!r) return;
           if (state.points < r.cost) {
-            toast("Nepakanka taškų: yra " + state.points + " ⭐, reikia " + r.cost + " ⭐");
+            toast(t("notEnoughPoints", { have: state.points, need: r.cost }));
             return;
           }
           mutate((s) => {
@@ -1230,9 +1667,9 @@
             if (!red || red.status !== "pending") return;
             red.status = "approved";
             s.points -= red.cost;
-            addHistory(s, "Apdovanojimas: " + red.rewardTitle, -red.cost, "reward");
+            addHistory(s, t("rewardHistory", { title: red.rewardTitle }), -red.cost, "reward");
           });
-          toast("Apdovanojimas duotas 🎁");
+          toast(t("rewardGivenToast"));
           return;
         }
         if (action === "reject-red") {
@@ -1240,7 +1677,7 @@
             const red = s.redemptions.find((x) => x.id === id);
             if (red) red.status = "rejected";
           });
-          toast("Prašymas atmestas");
+          toast(t("requestRejectedToast"));
           return;
         }
 
@@ -1248,17 +1685,17 @@
         if (action === "manual-add" || action === "manual-sub") {
           const amount = Math.abs(parseInt($("#manualAmount").value, 10) || 0);
           const reason = $("#manualReason").value.trim();
-          if (!amount) { toast("Įvesk taškų kiekį"); return; }
+          if (!amount) { toast(t("enterAmount")); return; }
           if (action === "manual-sub" && amount > state.points) {
-            toast("Negalima atimti daugiau, nei yra (" + state.points + " ⭐)");
+            toast(t("cannotTakeMore", { n: state.points }));
             return;
           }
           const delta = action === "manual-add" ? amount : -amount;
           mutate((s) => {
             s.points += delta;
-            addHistory(s, reason || (delta > 0 ? "Papildomi taškai" : "Atimti taškai"), delta, "manual");
+            addHistory(s, reason || t(delta > 0 ? "extraPoints" : "takenPoints"), delta, "manual");
           });
-          toast(delta > 0 ? "+" + amount + " ⭐ pridėta" : "−" + amount + " ⭐ atimta");
+          toast(t(delta > 0 ? "pointsAddedToast" : "pointsTakenToast", { n: amount }));
           return;
         }
 
@@ -1266,10 +1703,10 @@
         if (action === "add-task") return taskFormModal(null);
         if (action === "edit-task") return taskFormModal(state.tasks.find((t) => t.id === id));
         if (action === "delete-task") {
-          const t = state.tasks.find((x) => x.id === id);
-          return confirmModal("Ištrinti užduotį?", "„" + (t ? t.title : "") + "“ bus pašalinta visam laikui.", "Ištrinti 🗑️", () => {
+          const task = state.tasks.find((x) => x.id === id);
+          return confirmModal(t("deleteTaskTitle"), t("deleteTaskText", { title: task ? task.title : "" }), t("deleteBtn"), () => {
             mutate((s) => { s.tasks = s.tasks.filter((x) => x.id !== id); });
-            toast("Užduotis ištrinta");
+            toast(t("taskDeletedToast"));
           });
         }
         if (action === "reset-task") {
@@ -1277,34 +1714,34 @@
             const t = s.tasks.find((x) => x.id === id);
             if (t) { t.status = "available"; t.doneDate = null; }
           });
-          toast("Užduotis vėl prieinama 🔁");
+          toast(t("taskAgainToast"));
           return;
         }
         if (action === "add-reward") return rewardFormModal(null);
         if (action === "edit-reward") return rewardFormModal(state.rewards.find((r) => r.id === id));
         if (action === "delete-reward") {
           const r = state.rewards.find((x) => x.id === id);
-          return confirmModal("Ištrinti apdovanojimą?", "„" + (r ? r.title : "") + "“ bus pašalintas visam laikui.", "Ištrinti 🗑️", () => {
+          return confirmModal(t("deleteRewardTitle"), t("deleteRewardText", { title: r ? r.title : "" }), t("deleteBtn"), () => {
             mutate((s) => { s.rewards = s.rewards.filter((x) => x.id !== id); });
-            toast("Apdovanojimas ištrintas");
+            toast(t("rewardDeletedToast"));
           });
         }
 
         /* ----- parent: settings ----- */
         if (action === "save-profile") {
           const name = $("#setName").value.trim();
-          if (!name) { toast("Įvesk vaiko vardą"); return; }
+          if (!name) { toast(t("enterChildName")); return; }
           const picked = $("#settingsAvatars .emoji-opt.selected");
           const avatar = picked ? picked.dataset.emoji : state.avatar;
           mutate((s) => { s.childName = name; s.avatar = avatar; });
-          toast("Išsaugota ✅");
+          toast(t("savedToast"));
           return;
         }
         if (action === "change-codes") {
           const parent = $("#newParentCode").value.trim();
           const child = $("#newChildCode").value.trim();
-          if (parent.length < 4 || child.length < 4) { toast("Kodai turi būti bent 4 simbolių"); return; }
-          if (parent === child) { toast("Kodai turi skirtis"); return; }
+          if (parent.length < 4 || child.length < 4) { toast(t("codesMin")); return; }
+          if (parent === child) { toast(t("codesDiffer")); return; }
           el.disabled = true;
           try {
             const res = await rpc("change_codes", { p_code: myCode, p_parent: parent, p_child: child });
@@ -1312,20 +1749,19 @@
               myCode = parent;
               localStorage.setItem(LS_CODE, parent);
               render();
-              toast("Kodai pakeisti 🔑 Nepamiršk duoti naujo kodo vaikui!");
+              toast(t("codesChangedToast"));
             } else {
-              toast("Nepavyko pakeisti kodų");
+              toast(t("codesChangeFail"));
               el.disabled = false;
             }
           } catch (e) {
-            toast("Nepavyko — patikrink internetą");
+            toast(t("failInternet"));
             el.disabled = false;
           }
           return;
         }
         if (action === "demo-reset") {
-          return confirmModal("Išvalyti demo duomenis?",
-            "Visi demo duomenys šiame telefone bus ištrinti.", "Išvalyti 🗑️", () => {
+          return confirmModal(t("demoClearTitle"), t("demoClearText"), t("clearBtn"), () => {
               localStorage.removeItem(LS_DEMO);
               localStorage.removeItem(LS_CODE);
               localStorage.removeItem(LS_SEEN);
@@ -1341,7 +1777,7 @@
             const t = s.tasks.find((x) => x.id === id);
             if (t) { t.status = "pending"; }
           });
-          toast("Šaunuolis! 🎉 Lauk patvirtinimo ⏳");
+          toast(t("childDoneToast"));
           return;
         }
         if (action === "child-want") {
@@ -1353,12 +1789,17 @@
               status: "pending", date: todayStr()
             });
           });
-          toast("Prašymas išsiųstas tėvams! 🎁");
+          toast(t("requestSentToast"));
           return;
         }
       });
 
       /* ---------------- boot ---------------- */
+      applyLangChrome();
+      (function () {
+        const loadingEl = document.querySelector("#app .loading");
+        if (loadingEl) loadingEl.innerHTML = '<span class="big">⭐</span>' + esc(t("loading"));
+      })();
       (async function boot() {
         const saved = localStorage.getItem(LS_CODE);
         try {
@@ -1368,7 +1809,7 @@
           if (saved) localStorage.removeItem(LS_CODE); // code no longer valid
           renderLogin();
         } catch (e) {
-          renderLogin("Nepavyko prisijungti. Patikrink internetą ir bandyk dar kartą.");
+          renderLogin("connectFail");
         }
       })();
     </script>
