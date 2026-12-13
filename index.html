@@ -88,7 +88,7 @@
         box-shadow: 0 4px 0 rgba(0,0,0,0.12);
       }
       .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.12); }
-      .btn:disabled { opacity: .45; cursor: default; transform: none; }
+      .btn:disabled { opacity: .45; cursor: default; transform: none; filter: grayscale(.7); box-shadow: none; }
       .btn-green { background: linear-gradient(180deg, #17c184, var(--teal)); color: #fff; }
       .btn-orange { background: linear-gradient(180deg, #ffa25e, var(--orange)); color: #fff; }
       .btn-soft { background: var(--teal-soft); color: var(--teal-dark); box-shadow: none; }
@@ -622,6 +622,7 @@
           ratePctBtn: "📊 Įvertinti %",
           evalTitle: "📊 Įvertinti užduotį",
           pctReadout: "{pct}% → +{n} ⭐ iš {total}",
+          choosePctFirst: "Pirmiausia pasirink %",
           approvePoints: "Patvirtinti ✅ +{n} ⭐",
           statusReturned: "↩️ Grąžinta – reikia padaryti",
           returnedNote: "↩️ Grąžinta – padaryk iki galo!",
@@ -841,6 +842,7 @@
           ratePctBtn: "📊 Rate %",
           evalTitle: "📊 Rate the task",
           pctReadout: "{pct}% → +{n} ⭐ of {total}",
+          choosePctFirst: "Choose % first",
           approvePoints: "Approve ✅ +{n} ⭐",
           statusReturned: "↩️ Sent back – needs doing",
           returnedNote: "↩️ Sent back – finish it properly!",
@@ -948,7 +950,7 @@
       let saving = false;
       let saveQueued = false;
       let modalEmoji = null;
-      const APP_VERSION = "2026-12-13.6";
+      const APP_VERSION = "2026-12-13.7";
       /* Sanity caps so a typing slip (e.g. 10000000) can't wreck the
          balance. The max="" attribute alone doesn't stop typing past
          it on phones, so these are enforced in JS on submit. */
@@ -957,7 +959,7 @@
       const MAX_TASK_POINTS = 999;
       const MAX_REWARD_COST = 9999;
       let approvalPct = {};   // taskId -> percent chosen on the approval card
-      let evalPct = 100;      // percent chosen in the "Įvertinti %" modal
+      let evalPct = null;      // percent chosen in the "Įvertinti %" modal
 
       /* ---------------- helpers ---------------- */
       const $ = (sel) => document.querySelector(sel);
@@ -1565,8 +1567,8 @@
           html += '<h2 class="section-title">' + esc(t("approvalsTitle")) + ' <span class="badge-count">' +
             (pendingTasks.length + pendingReds.length) + "</span></h2>";
           html += pendingTasks.map((task) => {
-            const pct = approvalPct[task.id] || 100;
-            const awarded = pctPoints(task, pct);
+            const pct = approvalPct[task.id] || null;
+            const awarded = pct ? pctPoints(task, pct) : 0;
             const preset = (v) =>
               '<button type="button" class="pct-preset' + (pct === v ? " selected" : "") +
               '" data-action="pct-preset" data-id="' + task.id + '" data-pct="' + v + '">' + v + "%</button>";
@@ -1578,15 +1580,16 @@
               '<div class="pct-box">' +
                 '<div class="pct-head"><span class="pct-label">' + esc(t("pctLabel")) + "</span>" +
                 '<span class="pct-readout" data-pct-readout>' +
-                  esc(t("pctReadout", { pct: pct, n: awarded, total: task.points })) + "</span></div>" +
+                  esc(pct ? t("pctReadout", { pct: pct, n: awarded, total: task.points }) : t("choosePctFirst")) + "</span></div>" +
                 '<div class="pct-presets">' + preset(25) + preset(50) + preset(75) + preset(100) + "</div>" +
-                '<input type="range" class="pct-range" min="5" max="100" step="5" value="' + pct +
+                '<input type="range" class="pct-range" min="5" max="100" step="5" value="' + (pct || 5) +
                   '" data-pct-range data-id="' + task.id + '" aria-label="' + esc(t("pctLabel")) + '" />' +
               "</div>" +
               '<div class="item-actions">' +
                 '<button class="btn btn-danger-soft" data-action="reject-task" data-id="' + task.id + '">' + esc(t("cancelTaskBtn")) + "</button>" +
-                '<button class="btn btn-green" data-action="approve-task" data-id="' + task.id + '" data-approve-btn>' +
-                  esc(t("approvePoints", { n: awarded })) + "</button>" +
+                '<button class="btn btn-green" data-action="approve-task" data-id="' + task.id + '" data-approve-btn' +
+                  (pct ? "" : " disabled") + '>' +
+                  esc(pct ? t("approvePoints", { n: awarded }) : t("choosePctFirst")) + "</button>" +
               "</div></div>";
           }).join("");
           html += pendingReds.map((r) =>
@@ -1808,8 +1811,8 @@
          selector and bookkeeping as approving a pending task. */
       function rateTaskModal(task) {
         if (!task) return;
-        evalPct = approvalPct[task.id] || 100;
-        const awarded = pctPoints(task, evalPct);
+        evalPct = approvalPct[task.id] || null;
+        const awarded = evalPct ? pctPoints(task, evalPct) : 0;
         const preset = (v) =>
           '<button type="button" class="pct-preset' + (evalPct === v ? " selected" : "") +
           '" data-eval-preset="' + v + '">' + v + "%</button>";
@@ -1820,15 +1823,15 @@
           '<div class="pct-box">' +
             '<div class="pct-head"><span class="pct-label">' + esc(t("pctLabel")) + "</span>" +
             '<span class="pct-readout" id="evalReadout">' +
-              esc(t("pctReadout", { pct: evalPct, n: awarded, total: task.points })) + "</span></div>" +
+              esc(evalPct ? t("pctReadout", { pct: evalPct, n: awarded, total: task.points }) : t("choosePctFirst")) + "</span></div>" +
             '<div class="pct-presets">' + preset(25) + preset(50) + preset(75) + preset(100) + "</div>" +
-            '<input type="range" class="pct-range" id="evalRange" min="5" max="100" step="5" value="' + evalPct +
+            '<input type="range" class="pct-range" id="evalRange" min="5" max="100" step="5" value="' + (evalPct || 5) +
               '" aria-label="' + esc(t("pctLabel")) + '" />' +
           "</div>" +
           '<div class="item-actions">' +
             '<button type="button" class="btn btn-ghost" data-action="modal-close">' + esc(t("cancel")) + "</button>" +
-            '<button type="button" class="btn btn-green" id="evalConfirm">' +
-              esc(t("approvePoints", { n: awarded })) + "</button>" +
+            '<button type="button" class="btn btn-green" id="evalConfirm"' + (evalPct ? "" : " disabled") + '>' +
+              esc(evalPct ? t("approvePoints", { n: awarded }) : t("choosePctFirst")) + "</button>" +
           "</div>"
         );
         const setEvalPct = (pct) => {
@@ -1839,12 +1842,15 @@
           if (Number(range.value) !== evalPct) range.value = evalPct;
           document.querySelectorAll("[data-eval-preset]").forEach((b) =>
             b.classList.toggle("selected", Number(b.dataset.evalPreset) === evalPct));
-          $("#evalConfirm").textContent = t("approvePoints", { n: n });
+          const confirmBtn = $("#evalConfirm");
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = t("approvePoints", { n: n });
         };
         document.querySelectorAll("[data-eval-preset]").forEach((b) =>
           b.addEventListener("click", () => setEvalPct(Number(b.dataset.evalPreset))));
         $("#evalRange").addEventListener("input", (ev) => setEvalPct(Number(ev.target.value)));
         $("#evalConfirm").addEventListener("click", () => {
+          if (!evalPct) return;
           const pct = evalPct;
           const taskId = task.id;
           let awardedNow = 0;
@@ -2036,7 +2042,7 @@
         card.querySelectorAll(".pct-preset").forEach((b) =>
           b.classList.toggle("selected", Number(b.dataset.pct) === pct));
         const approveBtn = card.querySelector("[data-approve-btn]");
-        if (approveBtn) approveBtn.textContent = t("approvePoints", { n: awarded });
+        if (approveBtn) { approveBtn.disabled = false; approveBtn.textContent = t("approvePoints", { n: awarded }); }
       }
       document.addEventListener("input", (ev) => {
         const range = ev.target.closest ? ev.target.closest("[data-pct-range]") : null;
@@ -2084,7 +2090,8 @@
 
         /* ----- parent: approvals ----- */
         if (action === "approve-task") {
-          const pct = approvalPct[id] || 100;
+          const pct = approvalPct[id];
+          if (!pct) { toast(t("choosePctFirst")); return; }
           const task0 = state.tasks.find((x) => x.id === id);
           const awarded = task0 ? pctPoints(task0, pct) : 0;
           mutate((s) => {
