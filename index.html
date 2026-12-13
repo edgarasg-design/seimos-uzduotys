@@ -623,10 +623,11 @@
           ratePctBtn: "📊 Įvertinti %",
           evalTitle: "📊 Įvertinti užduotį",
           pctReadout: "{pct}% → +{n} ⭐ iš {total}",
+          pctReadoutZero: "0% → −1 ⭐",
           choosePctFirst: "Pirmiausia pasirink %",
           approvePoints: "Patvirtinti ✅ +{n} ⭐",
-          redoBtn: "↩️ Grąžinti perdaryti (0%)",
-          redoToast: "↩️ Grąžinta perdaryti iš naujo (0%)",
+          redoBtn: "↩️ Grąžinti perdaryti (0%, −1 ⭐)",
+          redoToast: "↩️ Grąžinta perdaryti iš naujo (0%, −{n} ⭐)",
           statusReturned: "↩️ Grąžinta – perdaryti iš naujo",
           returnedNote: "↩️ Grąžinta – padaryk iš naujo!",
           doneNotePartial: "Padaryta {pct}% ✅ Gavai +{n} ⭐",
@@ -845,10 +846,11 @@
           ratePctBtn: "📊 Rate %",
           evalTitle: "📊 Rate the task",
           pctReadout: "{pct}% → +{n} ⭐ of {total}",
+          pctReadoutZero: "0% → −1 ⭐",
           choosePctFirst: "Choose % first",
           approvePoints: "Approve ✅ +{n} ⭐",
-          redoBtn: "↩️ Send back to redo (0%)",
-          redoToast: "↩️ Sent back to redo from the start (0%)",
+          redoBtn: "↩️ Send back to redo (0%, −1 ⭐)",
+          redoToast: "↩️ Sent back to redo from the start (0%, −{n} ⭐)",
           statusReturned: "↩️ Sent back – redo from the start",
           returnedNote: "↩️ Sent back – do it again from the start!",
           doneNotePartial: "Done {pct}% ✅ You earned +{n} ⭐",
@@ -1251,8 +1253,12 @@
                state.redemptions.filter((r) => r.status === "pending").length;
       }
       function pctPoints(task, pct) {
-        if (!pct || pct <= 0) return 0; // 0% = redo the whole task, no points
+        if (!pct || pct <= 0) return -1; // 0% = redo the whole task and lose 1 point
         return Math.max(1, Math.round(task.points * pct / 100));
+      }
+      function pctReadoutText(task, pct) {
+        return pct === 0 ? t("pctReadoutZero")
+          : t("pctReadout", { pct: pct, n: pctPoints(task, pct), total: task.points });
       }
       function addHistory(s, text, delta, kind) {
         s.history.unshift({ id: uid(), text, delta, date: todayStr(), kind: kind || "task" });
@@ -1586,7 +1592,7 @@
               '<div class="pct-box">' +
                 '<div class="pct-head"><span class="pct-label">' + esc(t("pctLabel")) + "</span>" +
                 '<span class="pct-readout" data-pct-readout>' +
-                  esc(pct != null ? t("pctReadout", { pct: pct, n: awarded, total: task.points }) : t("choosePctFirst")) + "</span></div>" +
+                  esc(pct != null ? pctReadoutText(task, pct) : t("choosePctFirst")) + "</span></div>" +
                 '<div class="pct-presets">' + preset(0) + preset(25) + preset(50) + preset(75) + preset(100) + "</div>" +
                 '<input type="range" class="pct-range" min="0" max="100" step="5" value="' + (pct != null ? pct : 0) +
                   '" data-pct-range data-id="' + task.id + '" aria-label="' + esc(t("pctLabel")) + '" />' +
@@ -1829,7 +1835,7 @@
           '<div class="pct-box">' +
             '<div class="pct-head"><span class="pct-label">' + esc(t("pctLabel")) + "</span>" +
             '<span class="pct-readout" id="evalReadout">' +
-              esc(evalPct != null ? t("pctReadout", { pct: evalPct, n: awarded, total: task.points }) : t("choosePctFirst")) + "</span></div>" +
+              esc(evalPct != null ? pctReadoutText(task, evalPct) : t("choosePctFirst")) + "</span></div>" +
             '<div class="pct-presets">' + preset(0) + preset(25) + preset(50) + preset(75) + preset(100) + "</div>" +
             '<input type="range" class="pct-range" id="evalRange" min="0" max="100" step="5" value="' + (evalPct != null ? evalPct : 0) +
               '" aria-label="' + esc(t("pctLabel")) + '" />' +
@@ -1843,7 +1849,7 @@
         const setEvalPct = (pct) => {
           evalPct = Math.max(0, Math.min(100, Math.round(pct / 5) * 5));
           const n = pctPoints(task, evalPct);
-          $("#evalReadout").textContent = t("pctReadout", { pct: evalPct, n: n, total: task.points });
+          $("#evalReadout").textContent = pctReadoutText(task, evalPct);
           const range = $("#evalRange");
           if (Number(range.value) !== evalPct) range.value = evalPct;
           document.querySelectorAll("[data-eval-preset]").forEach((b) =>
@@ -1862,6 +1868,7 @@
           const pct = evalPct;
           const taskId = task.id;
           let awardedNow = 0;
+          let deducted = 0;
           let applied = false;
           closeModal();
           mutate((s) => {
@@ -1870,19 +1877,21 @@
             applied = true;
             awardedNow = pctPoints(tk, pct);
             if (pct === 0) {
-              // 0% — nothing done / tried to cheat: no points, task goes
-              // back to the child to redo the whole thing from the start.
+              // 0% — nothing done / tried to cheat: lose 1 point (never
+              // below 0) and the task goes back to redo from the start.
+              deducted = Math.min(1, Math.max(0, s.points));
+              s.points -= deducted;
               tk.status = "available"; tk.doneDate = null;
-              tk.awardedPercent = 0; tk.awardedPoints = 0; tk.returned = true;
+              tk.awardedPercent = 0; tk.awardedPoints = -deducted; tk.returned = true;
             } else {
               tk.status = "done"; tk.doneDate = todayStr();
               tk.awardedPercent = pct; tk.awardedPoints = awardedNow; tk.returned = false;
               s.points += awardedNow;
             }
-            addHistory(s, tk.title + " (" + pct + "%)", awardedNow, "task");
+            addHistory(s, tk.title + " (" + pct + "%)", pct === 0 ? -deducted : awardedNow, "task");
           });
           delete approvalPct[taskId];
-          if (applied && pct === 0) toast(t("redoToast"));
+          if (applied && pct === 0) toast(t("redoToast", { n: deducted }));
           else if (awardedNow > 0) toast(t("approvedToast", { n: awardedNow }));
         });
       }
@@ -2054,7 +2063,7 @@
         if (!task || !card) return;
         const awarded = pctPoints(task, pct);
         const readout = card.querySelector("[data-pct-readout]");
-        if (readout) readout.textContent = t("pctReadout", { pct: pct, n: awarded, total: task.points });
+        if (readout) readout.textContent = pctReadoutText(task, pct);
         const range = card.querySelector("[data-pct-range]");
         if (range && Number(range.value) !== pct) range.value = pct;
         card.querySelectorAll(".pct-preset").forEach((b) =>
@@ -2117,25 +2126,28 @@
           if (pct == null) { toast(t("choosePctFirst")); return; }
           const task0 = state.tasks.find((x) => x.id === id);
           const awarded = task0 ? pctPoints(task0, pct) : 0;
+          let deducted = 0;
           let applied = false;
           mutate((s) => {
             const t = s.tasks.find((x) => x.id === id);
             if (!t || t.status !== "pending") return;
             applied = true;
             if (pct === 0) {
-              // 0% — nothing done / tried to cheat: no points, task goes
-              // back to the child to redo the whole thing from the start.
+              // 0% — nothing done / tried to cheat: lose 1 point (never
+              // below 0) and the task goes back to redo from the start.
+              deducted = Math.min(1, Math.max(0, s.points));
+              s.points -= deducted;
               t.status = "available"; t.doneDate = null;
-              t.awardedPercent = 0; t.awardedPoints = 0; t.returned = true;
+              t.awardedPercent = 0; t.awardedPoints = -deducted; t.returned = true;
             } else {
               t.status = "done"; t.doneDate = todayStr();
               t.awardedPercent = pct; t.awardedPoints = awarded; t.returned = false;
               s.points += awarded;
             }
-            addHistory(s, t.title + " (" + pct + "%)", awarded, "task");
+            addHistory(s, t.title + " (" + pct + "%)", pct === 0 ? -deducted : awarded, "task");
           });
           delete approvalPct[id];
-          if (applied && pct === 0) toast(t("redoToast"));
+          if (applied && pct === 0) toast(t("redoToast", { n: deducted }));
           else if (applied) toast(t("approvedToast", { n: awarded }));
           return;
         }
