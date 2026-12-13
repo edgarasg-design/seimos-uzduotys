@@ -214,6 +214,19 @@
         transition: width .5s ease; min-width: 0;
       }
       .progress-label { font-weight: 900; font-size: 14.5px; margin-top: 7px; position: relative; z-index: 1; }
+      .level-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; position: relative; z-index: 1; }
+      .level-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: linear-gradient(180deg, #ffd964, var(--yellow));
+        color: #7a5200; font-family: "Baloo 2", sans-serif; font-weight: 800;
+        font-size: 18px; padding: 6px 16px; border-radius: 999px;
+        box-shadow: 0 3px 0 rgba(180, 130, 0, .45);
+      }
+      .level-progress-fill {
+        height: 100%; border-radius: 999px;
+        background: linear-gradient(90deg, #7c6cf0, #ff6b9d, var(--orange));
+        transition: width .5s ease; min-width: 0;
+      }
 
       /* ---------- task / reward cards ---------- */
       .item-card {
@@ -372,6 +385,21 @@
       }
       @keyframes pop { from { transform: scale(.7); opacity: 0; } }
       .celebrate-box .big-emoji { font-size: 74px; display: block; }
+      .level-medal {
+        width: 118px; height: 118px; margin: 2px auto 6px; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #ffe89a, var(--yellow) 55%, #f0a500);
+        border: 5px solid #fff3cf;
+        box-shadow: 0 8px 22px rgba(180, 130, 0, .4), inset 0 -6px 14px rgba(180, 130, 0, .35);
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        color: #7a5200; animation: medal-bounce .8s cubic-bezier(.2, 1.6, .4, 1);
+      }
+      .level-medal-num { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 54px; line-height: .95; }
+      .level-medal-word { font-weight: 900; font-size: 13px; letter-spacing: 2.5px; }
+      @keyframes medal-bounce {
+        0% { transform: scale(.4) rotate(-14deg); }
+        60% { transform: scale(1.14) rotate(5deg); }
+        100% { transform: scale(1) rotate(0); }
+      }
       .celebrate-box h2 { font-size: 32px; margin: 8px 0 4px; font-weight: 800; }
       .celebrate-box p { font-weight: 800; color: var(--ink-soft); margin: 0 0 20px; font-size: 18px; }
       .confetti-piece {
@@ -386,7 +414,7 @@
       @keyframes bob { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-12px) rotate(5deg); } }
       @media (prefers-reduced-motion: reduce) {
         .confetti-piece, .loading .big, .sync-pill .spin, .item-card.fresh { animation: none; }
-        .celebrate-box, .modal-sheet { animation: none; }
+        .celebrate-box, .modal-sheet, .level-medal { animation: none; }
       }
     </style>
   </head>
@@ -482,6 +510,14 @@
           wellDoneName: "Šaunuolis, {name}!",
           gainedText: "Gavai +{n} ⭐ už atliktas užduotis!",
           yayBtn: "Valio! 🎉",
+          levelBadge: "🏅 {n} lygis · {title}",
+          levelStartBadge: "🌱 Pradžia – rink taškus!",
+          levelProgress: "🏅 Iki {next} lygio trūksta {need} ⭐",
+          levelWord: "LYGIS",
+          levelUpTitle: "Naujas lygis! 🎉",
+          levelUpText: "Sveikiname, {name}! Pasiekei {n} lygį – {title}! 🏆",
+          levelUpGained: "Gavai +{n} ⭐ ir pasiekei {level} lygį – {title}! 🏆",
+          levelUpNext: "Iki {next} lygio trūksta {need} ⭐. Taip ir toliau!",
           cancel: "Atšaukti",
           historyEmpty: "Dar tuščia — pirmi taškai jau pakeliui!",
           statusPending: "⏳ Laukia patvirtinimo",
@@ -683,6 +719,14 @@
           wellDoneName: "Well done, {name}!",
           gainedText: "You earned +{n} ⭐ for your tasks!",
           yayBtn: "Yay! 🎉",
+          levelBadge: "🏅 Level {n} · {title}",
+          levelStartBadge: "🌱 Just starting – earn points!",
+          levelProgress: "🏅 {need} ⭐ to level {next}",
+          levelWord: "LEVEL",
+          levelUpTitle: "New level! 🎉",
+          levelUpText: "Congratulations, {name}! You reached level {n} – {title}! 🏆",
+          levelUpGained: "You earned +{n} ⭐ and reached level {level} – {title}! 🏆",
+          levelUpNext: "{need} ⭐ to level {next}. Keep it up!",
           cancel: "Cancel",
           historyEmpty: "Nothing here yet — your first points are on their way!",
           statusPending: "⏳ Waiting for approval",
@@ -884,7 +928,7 @@
       let saving = false;
       let saveQueued = false;
       let modalEmoji = null;
-      const APP_VERSION = "2026-12-13.2";
+      const APP_VERSION = "2026-12-13.3";
       let approvalPct = {};   // taskId -> percent chosen on the approval card
 
       /* ---------------- helpers ---------------- */
@@ -1178,19 +1222,69 @@
         s.history.unshift({ id: uid(), text, delta, date: todayStr(), kind: kind || "task" });
       }
 
+      /* ---------------- levels ----------------
+         Level is based on lifetime earned points (everything except
+         reward spending), so buying a reward never drops the level.
+         Thresholds: level 1 at 30 ⭐, 2 at 80, 3 at 150, 4 at 240…
+         (T(n) = 10·n·(n+2), gaps grow by 20 each level). */
+      const LEVEL_TITLES = {
+        lt: ["Pagalbininkas", "Darbštuolis", "Žvaigždė", "Čempionas", "Superherojus",
+             "Meistras", "Nindzė", "Karalius", "Legenda", "Superlegenda"],
+        en: ["Helper", "Hard Worker", "Star", "Champion", "Superhero",
+             "Master", "Ninja", "King", "Legend", "Super Legend"]
+      };
+      function levelTitle(level) {
+        const arr = LEVEL_TITLES[lang] || LEVEL_TITLES.lt;
+        return arr[Math.min(Math.max(level, 1), arr.length) - 1];
+      }
+      function lifetimePoints() {
+        return Math.max(0, (state.history || []).reduce(
+          (sum, h) => sum + (h.kind === "reward" ? 0 : (h.delta || 0)), 0));
+      }
+      function levelInfo() {
+        const lifetime = lifetimePoints();
+        let level = 0;
+        while (10 * (level + 1) * (level + 3) <= lifetime) level++;
+        const curAt = level === 0 ? 0 : 10 * level * (level + 2);
+        const nextAt = 10 * (level + 1) * (level + 3);
+        return {
+          level, lifetime, curAt, nextAt,
+          need: nextAt - lifetime,
+          pct: Math.min(100, Math.round(((lifetime - curAt) / (nextAt - curAt)) * 100))
+        };
+      }
+      function levelBadgeText(info) {
+        return info.level > 0
+          ? t("levelBadge", { n: info.level, title: levelTitle(info.level) })
+          : t("levelStartBadge");
+      }
+
       /* ---------------- celebration ---------------- */
       function checkCelebration() {
         if (myRole !== "child" || !state) return false;
         const approvedIds = state.redemptions.filter((r) => r.status === "approved").map((r) => r.id);
         let seen = null;
         try { seen = JSON.parse(localStorage.getItem(LS_SEEN) || "null"); } catch (e) {}
-        const now = { points: state.points, approvedIds };
+        const info = levelInfo();
+        const now = { points: state.points, approvedIds, level: info.level };
         localStorage.setItem(LS_SEEN, JSON.stringify(now));
         if (!seen) return false; // first visit — set baseline, no party yet
         const gained = state.points - (seen.points || 0);
         const newRewards = state.redemptions.filter(
           (r) => r.status === "approved" && !(seen.approvedIds || []).includes(r.id)
         );
+        /* Level-up gets the biggest party. A seen record from before
+           levels existed has no level, so the current level is
+           celebrated once when the feature first reaches this phone. */
+        const prevLevel = typeof seen.level === "number" ? seen.level : 0;
+        if (info.level > prevLevel && info.level > 0) {
+          const text = (gained > 0
+            ? t("levelUpGained", { n: gained, level: info.level, title: levelTitle(info.level) })
+            : t("levelUpText", { name: state.childName, n: info.level, title: levelTitle(info.level) })) +
+            " " + t("levelUpNext", { next: info.level + 1, need: info.need });
+          showCelebration("🏆", t("levelUpTitle"), text, { medal: info.level });
+          return true;
+        }
         if (newRewards.length) {
           showCelebration("🎁", t("rewardYours"),
             t("rewardYoursText", { title: newRewards[0].rewardTitle, name: state.childName }));
@@ -1202,10 +1296,11 @@
         }
         return false;
       }
-      function showCelebration(emoji, title, text) {
+      function showCelebration(emoji, title, text, opts) {
+        opts = opts || {};
         const pieces = ["⭐","🎉","🟠","🟢","🟡","🔵","🩷","✨"];
         let confetti = "";
-        for (let i = 0; i < 42; i++) {
+        for (let i = 0; i < (opts.medal ? 70 : 42); i++) {
           const left = Math.random() * 90;
           const size = 14 + Math.random() * 20;
           const dur = 2.4 + Math.random() * 2.2;
@@ -1217,7 +1312,10 @@
         $("#celebrateRoot").innerHTML =
           '<div class="celebrate">' + confetti +
             '<div class="celebrate-box">' +
-              '<span class="big-emoji">' + emoji + "</span>" +
+              (opts.medal
+                ? '<div class="level-medal"><div class="level-medal-num">' + opts.medal + "</div>" +
+                  '<div class="level-medal-word">' + esc(t("levelWord")) + "</div></div>"
+                : '<span class="big-emoji">' + emoji + "</span>") +
               "<h2>" + esc(title) + "</h2><p>" + esc(text) + "</p>" +
               '<button class="btn btn-orange btn-big btn-block" data-action="celebrate-close">' + esc(t("yayBtn")) + "</button>" +
             "</div></div>";
@@ -1411,7 +1509,7 @@
           '<div class="topbar">' +
             '<div class="avatar-ring"><div class="inner">' + esc(state.avatar) + "</div></div>" +
             '<div class="who"><div class="name">' + esc(state.childName) + "</div>" +
-            '<div class="role">' + esc(t("parentRole")) + "</div></div>" +
+            '<div class="role">' + esc(t("parentRole")) + " · " + esc(levelBadgeText(levelInfo())) + "</div></div>" +
             '<span class="star-badge" style="font-size:21px;padding:8px 18px">⭐ ' + state.points + "</span>" +
           "</div>";
 
@@ -1674,6 +1772,7 @@
         const totalToday = visible.length + state.tasks.filter(doneThisPeriod).length;
         const pct = totalToday ? Math.round((state.tasks.filter(doneThisPeriod).length / totalToday) * 100) : 0;
         const streak = streakDays();
+        const lvl = levelInfo();
 
         let body =
           '<div class="lang-row">' + langToggleHtml() + "</div>" +
@@ -1687,6 +1786,7 @@
           '<div class="points-hero">' +
             '<div class="label">' + esc(t("yourPoints")) + "</div>" +
             '<div class="amount"><span class="star">⭐</span> ' + state.points + "</div>" +
+            '<div class="level-row"><span class="level-badge">' + esc(levelBadgeText(lvl)) + "</span></div>" +
             '<div class="hero-stats">' +
               '<span class="hero-stat">' + esc(t(doneToday === 1 ? "doneTodayOne" : "doneTodayMany", { n: doneToday })) + "</span>" +
               (streak > 0 ? '<span class="hero-stat">' + esc(t(streak === 1 ? "streakOne" : "streakMany", { n: streak })) + "</span>" : "") +
@@ -1696,6 +1796,10 @@
               esc(totalToday === 0 ? t("progressNone")
                 : pct >= 100 ? t("progressAll")
                 : t("progressSome", { done: state.tasks.filter(doneThisPeriod).length, total: totalToday })) +
+            "</div>" +
+            '<div class="progress-track"><div class="level-progress-fill" style="width:' + lvl.pct + '%"></div></div>' +
+            '<div class="progress-label">' +
+              esc(t("levelProgress", { next: lvl.level + 1, need: lvl.need })) +
             "</div>" +
           "</div>";
 
