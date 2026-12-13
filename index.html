@@ -253,10 +253,10 @@
         font-weight: 700; font-size: 17.5px; color: var(--orange-dark);
         background: var(--orange-soft); border-radius: 18px; padding: 11px 14px;
       }
-      .pct-box { background: #fff8ea; border: 2.5px solid var(--line); border-radius: 18px; padding: 13px 15px 11px; margin-top: 14px; }
+      .pct-box { background: #fff3cf; border: 3px solid var(--yellow); border-radius: 18px; padding: 14px 15px 11px; margin-top: 14px; }
       .pct-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-      .pct-label { font-weight: 900; font-size: 15px; color: var(--ink-soft); }
-      .pct-readout { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 19px; color: var(--teal-dark); }
+      .pct-label { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 19px; color: var(--ink); }
+      .pct-readout { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 21px; color: var(--teal-dark); }
       .pct-presets { display: flex; gap: 8px; margin-top: 10px; }
       .pct-preset {
         flex: 1; min-height: 46px; border-radius: 999px; background: #f4ecdb;
@@ -618,7 +618,9 @@
           approvedToast: "Patvirtinta! +{n} ⭐",
           taskReturnedToast: "↩️ Atšaukta – užduotis grąžinta vaikui",
           cancelTaskBtn: "↩️ Atšaukti – grąžinti",
-          pctLabel: "Kiek užduoties padaryta?",
+          pctLabel: "📊 Kiek užduoties padaryta?",
+          ratePctBtn: "📊 Įvertinti %",
+          evalTitle: "📊 Įvertinti užduotį",
           pctReadout: "{pct}% → +{n} ⭐ iš {total}",
           approvePoints: "Patvirtinti ✅ +{n} ⭐",
           statusReturned: "↩️ Grąžinta – reikia padaryti",
@@ -638,6 +640,14 @@
           rewardHistory: "Apdovanojimas: {title}",
           enterAmount: "Įvesk taškų kiekį",
           cannotTakeMore: "Negalima atimti daugiau, nei yra ({n} ⭐)",
+          amountTooBig: "Per daug! Vienu kartu galima daugiausia {max} ⭐ – patikrink skaičių 🙈",
+          confirmBigAddTitle: "Tikrai pridėti {n} ⭐?",
+          confirmBigTakeTitle: "Tikrai atimti {n} ⭐?",
+          confirmBigText: "{name} taškai: {have} ⭐ → {after} ⭐. Jei tai klaida, paspausk „Atšaukti“.",
+          confirmBigAddBtn: "Taip, pridėti ➕",
+          confirmBigTakeBtn: "Taip, atimti ➖",
+          taskPointsTooBig: "Užduotis gali būti daugiausia {max} ⭐ – patikrink skaičių 🙈",
+          rewardCostTooBig: "Apdovanojimas gali kainuoti daugiausia {max} ⭐ – patikrink skaičių 🙈",
           extraPoints: "Papildomi taškai",
           takenPoints: "Atimti taškai",
           pointsAddedToast: "+{n} ⭐ pridėta",
@@ -827,7 +837,9 @@
           approvedToast: "Approved! +{n} ⭐",
           taskReturnedToast: "↩️ Cancelled – task sent back to your child",
           cancelTaskBtn: "↩️ Cancel – send back",
-          pctLabel: "How much of the task is done?",
+          pctLabel: "📊 How much of the task is done?",
+          ratePctBtn: "📊 Rate %",
+          evalTitle: "📊 Rate the task",
           pctReadout: "{pct}% → +{n} ⭐ of {total}",
           approvePoints: "Approve ✅ +{n} ⭐",
           statusReturned: "↩️ Sent back – needs doing",
@@ -847,6 +859,14 @@
           rewardHistory: "Reward: {title}",
           enterAmount: "Enter the number of points",
           cannotTakeMore: "Can't take more than there is ({n} ⭐)",
+          amountTooBig: "That's a lot! The most at once is {max} ⭐ – check the number 🙈",
+          confirmBigAddTitle: "Really add {n} ⭐?",
+          confirmBigTakeTitle: "Really take {n} ⭐?",
+          confirmBigText: "{name}'s points: {have} ⭐ → {after} ⭐. If that's a mistake, tap Cancel.",
+          confirmBigAddBtn: "Yes, add ➕",
+          confirmBigTakeBtn: "Yes, take ➖",
+          taskPointsTooBig: "A task can be worth at most {max} ⭐ – check the number 🙈",
+          rewardCostTooBig: "A reward can cost at most {max} ⭐ – check the number 🙈",
           extraPoints: "Extra points",
           takenPoints: "Points taken",
           pointsAddedToast: "+{n} ⭐ added",
@@ -928,8 +948,16 @@
       let saving = false;
       let saveQueued = false;
       let modalEmoji = null;
-      const APP_VERSION = "2026-12-13.3";
+      const APP_VERSION = "2026-12-13.5";
+      /* Sanity caps so a typing slip (e.g. 10000000) can't wreck the
+         balance. The max="" attribute alone doesn't stop typing past
+         it on phones, so these are enforced in JS on submit. */
+      const MAX_MANUAL_POINTS = 1000;  // one manual add/take
+      const CONFIRM_POINTS_OVER = 100; // ask "really?" above this
+      const MAX_TASK_POINTS = 999;
+      const MAX_REWARD_COST = 9999;
       let approvalPct = {};   // taskId -> percent chosen on the approval card
+      let evalPct = 100;      // percent chosen in the "Įvertinti %" modal
 
       /* ---------------- helpers ---------------- */
       const $ = (sel) => document.querySelector(sel);
@@ -1579,7 +1607,7 @@
           '<div class="card">' +
             '<div class="manual-grid">' +
               '<div class="field manual-amount"><label for="manualAmount">' + esc(t("amount")) + "</label>" +
-              '<input id="manualAmount" type="number" inputmode="numeric" min="1" max="999" placeholder="5" /></div>' +
+              '<input id="manualAmount" type="number" inputmode="numeric" min="1" max="' + MAX_MANUAL_POINTS + '" placeholder="5" /></div>' +
               '<div class="field"><label for="manualReason">' + esc(t("reason")) + "</label>" +
               '<input id="manualReason" type="text" maxlength="60" placeholder="' + esc(t("reasonPlaceholder")) + '" /></div>' +
             "</div>" +
@@ -1607,9 +1635,17 @@
                 '<button class="icon-btn" data-action="delete-task" data-id="' + task.id + '" aria-label="' + esc(t("deleteAria")) + '">🗑️</button>' +
               "</div></div>" +
           "</div>" +
-          (task.status === "pending" || doneThisPeriod(task)
-            ? '<div class="item-actions"><button class="btn btn-danger-soft" data-action="cancel-task" data-id="' +
-              task.id + '">' + esc(t("cancelTaskBtn")) + "</button></div>"
+          (childTaskState(task) !== "done" || doneThisPeriod(task)
+            ? '<div class="item-actions">' +
+              (childTaskState(task) !== "done"
+                ? '<button class="btn btn-soft" data-action="rate-task" data-id="' + task.id + '">' +
+                  esc(t("ratePctBtn")) + "</button>"
+                : "") +
+              (task.status === "pending" || doneThisPeriod(task)
+                ? '<button class="btn btn-danger-soft" data-action="cancel-task" data-id="' +
+                  task.id + '">' + esc(t("cancelTaskBtn")) + "</button>"
+                : "") +
+              "</div>"
             : "") +
           "</div>"
         ).join("");
@@ -1699,7 +1735,7 @@
             '<textarea id="tfDesc" maxlength="160" placeholder="' + esc(t("descPlaceholder")) + '">' + esc(task.desc || "") + "</textarea></div>" +
             '<div class="manual-grid">' +
               '<div class="field"><label for="tfPoints">' + esc(t("pointsLabel")) + "</label>" +
-              '<input id="tfPoints" type="number" inputmode="numeric" min="1" max="999" value="' + task.points + '" /></div>' +
+              '<input id="tfPoints" type="number" inputmode="numeric" min="1" max="' + MAX_TASK_POINTS + '" value="' + task.points + '" /></div>' +
               '<div class="field"><label for="tfRepeat">' + esc(t("repeatLabel")) + "</label>" +
               '<select id="tfRepeat">' +
                 '<option value="once"' + (task.repeat === "once" ? " selected" : "") + ">" + esc(t("repeatOnce")) + "</option>" +
@@ -1717,8 +1753,10 @@
         $("#taskForm").addEventListener("submit", (ev) => {
           ev.preventDefault();
           const title = $("#tfTitle").value.trim();
-          const points = Math.max(1, Math.min(999, parseInt($("#tfPoints").value, 10) || 0));
+          const points = parseInt($("#tfPoints").value, 10) || 0;
           if (!title) { toast(t("enterTaskTitle")); return; }
+          if (points < 1) { toast(t("enterAmount")); return; }
+          if (points > MAX_TASK_POINTS) { toast(t("taskPointsTooBig", { max: MAX_TASK_POINTS }), 4200); return; }
           const data = {
             title, desc: $("#tfDesc").value.trim(), points,
             repeat: $("#tfRepeat").value, emoji: modalEmoji || "🧹"
@@ -1741,7 +1779,7 @@
             '<div class="field"><label for="rfTitle">' + esc(t("titleLabel")) + "</label>" +
             '<input id="rfTitle" type="text" value="' + esc(reward.title) + '" maxlength="60" placeholder="' + esc(t("rewardTitlePlaceholder")) + '" /></div>' +
             '<div class="field"><label for="rfCost">' + esc(t("costLabel")) + "</label>" +
-            '<input id="rfCost" type="number" inputmode="numeric" min="1" max="9999" value="' + reward.cost + '" /></div>' +
+            '<input id="rfCost" type="number" inputmode="numeric" min="1" max="' + MAX_REWARD_COST + '" value="' + reward.cost + '" /></div>' +
             '<div class="field"><label>' + esc(t("pictureLabel")) + "</label>" + emojiPickerHtml(REWARD_EMOJIS, modalEmoji) + "</div>" +
             '<div class="item-actions">' +
               '<button type="button" class="btn btn-ghost" data-action="modal-close">' + esc(t("cancel")) + "</button>" +
@@ -1751,8 +1789,10 @@
         $("#rewardForm").addEventListener("submit", (ev) => {
           ev.preventDefault();
           const title = $("#rfTitle").value.trim();
-          const cost = Math.max(1, Math.min(9999, parseInt($("#rfCost").value, 10) || 0));
+          const cost = parseInt($("#rfCost").value, 10) || 0;
           if (!title) { toast(t("enterRewardTitle")); return; }
+          if (cost < 1) { toast(t("enterAmount")); return; }
+          if (cost > MAX_REWARD_COST) { toast(t("rewardCostTooBig", { max: MAX_REWARD_COST }), 4200); return; }
           const data = { title, cost, emoji: modalEmoji || "🎁" };
           closeModal();
           mutate((s) => {
@@ -1760,6 +1800,66 @@
             else s.rewards.push(Object.assign({ id: uid() }, data));
           });
           toast(t(isEdit ? "rewardUpdated" : "rewardCreated"));
+        });
+      }
+
+      /* "Įvertinti %" — award partial completion straight from the task
+         list, even if the child hasn't pressed "Padariau". Same percent
+         selector and bookkeeping as approving a pending task. */
+      function rateTaskModal(task) {
+        if (!task) return;
+        evalPct = approvalPct[task.id] || 100;
+        const awarded = pctPoints(task, evalPct);
+        const preset = (v) =>
+          '<button type="button" class="pct-preset' + (evalPct === v ? " selected" : "") +
+          '" data-eval-preset="' + v + '">' + v + "%</button>";
+        openModal(
+          "<h2>" + esc(t("evalTitle")) + "</h2>" +
+          '<p style="font-weight:800;color:var(--ink-soft);margin:-8px 0 0;font-size:18px">' +
+            esc(task.emoji + " " + task.title) + " · ⭐ " + task.points + "</p>" +
+          '<div class="pct-box">' +
+            '<div class="pct-head"><span class="pct-label">' + esc(t("pctLabel")) + "</span>" +
+            '<span class="pct-readout" id="evalReadout">' +
+              esc(t("pctReadout", { pct: evalPct, n: awarded, total: task.points })) + "</span></div>" +
+            '<div class="pct-presets">' + preset(25) + preset(50) + preset(75) + preset(100) + "</div>" +
+            '<input type="range" class="pct-range" id="evalRange" min="5" max="100" step="5" value="' + evalPct +
+              '" aria-label="' + esc(t("pctLabel")) + '" />' +
+          "</div>" +
+          '<div class="item-actions">' +
+            '<button type="button" class="btn btn-ghost" data-action="modal-close">' + esc(t("cancel")) + "</button>" +
+            '<button type="button" class="btn btn-green" id="evalConfirm">' +
+              esc(t("approvePoints", { n: awarded })) + "</button>" +
+          "</div>"
+        );
+        const setEvalPct = (pct) => {
+          evalPct = Math.max(5, Math.min(100, Math.round(pct / 5) * 5));
+          const n = pctPoints(task, evalPct);
+          $("#evalReadout").textContent = t("pctReadout", { pct: evalPct, n: n, total: task.points });
+          const range = $("#evalRange");
+          if (Number(range.value) !== evalPct) range.value = evalPct;
+          document.querySelectorAll("[data-eval-preset]").forEach((b) =>
+            b.classList.toggle("selected", Number(b.dataset.evalPreset) === evalPct));
+          $("#evalConfirm").textContent = t("approvePoints", { n: n });
+        };
+        document.querySelectorAll("[data-eval-preset]").forEach((b) =>
+          b.addEventListener("click", () => setEvalPct(Number(b.dataset.evalPreset))));
+        $("#evalRange").addEventListener("input", (ev) => setEvalPct(Number(ev.target.value)));
+        $("#evalConfirm").addEventListener("click", () => {
+          const pct = evalPct;
+          const taskId = task.id;
+          let awardedNow = 0;
+          closeModal();
+          mutate((s) => {
+            const tk = s.tasks.find((x) => x.id === taskId);
+            if (!tk || doneThisPeriod(tk)) return;
+            awardedNow = pctPoints(tk, pct);
+            tk.status = "done"; tk.doneDate = todayStr();
+            tk.awardedPercent = pct; tk.awardedPoints = awardedNow; tk.returned = false;
+            s.points += awardedNow;
+            addHistory(s, tk.title + (pct < 100 ? " (" + pct + "%)" : ""), awardedNow, "task");
+          });
+          delete approvalPct[taskId];
+          if (awardedNow > 0) toast(t("approvedToast", { n: awardedNow }));
         });
       }
 
@@ -2062,20 +2162,38 @@
           const amount = Math.abs(parseInt($("#manualAmount").value, 10) || 0);
           const reason = $("#manualReason").value.trim();
           if (!amount) { toast(t("enterAmount")); return; }
+          if (amount > MAX_MANUAL_POINTS) {
+            toast(t("amountTooBig", { max: MAX_MANUAL_POINTS }), 4200);
+            const inp = $("#manualAmount");
+            if (inp) { inp.focus(); inp.select(); }
+            return;
+          }
           if (action === "manual-sub" && amount > state.points) {
             toast(t("cannotTakeMore", { n: state.points }));
             return;
           }
           const delta = action === "manual-add" ? amount : -amount;
-          mutate((s) => {
-            s.points += delta;
-            addHistory(s, reason || t(delta > 0 ? "extraPoints" : "takenPoints"), delta, "manual");
-          });
-          toast(t(delta > 0 ? "pointsAddedToast" : "pointsTakenToast", { n: amount }));
+          const applyManual = () => {
+            mutate((s) => {
+              s.points += delta;
+              addHistory(s, reason || t(delta > 0 ? "extraPoints" : "takenPoints"), delta, "manual");
+            });
+            toast(t(delta > 0 ? "pointsAddedToast" : "pointsTakenToast", { n: amount }));
+          };
+          if (amount > CONFIRM_POINTS_OVER) {
+            return confirmModal(
+              t(delta > 0 ? "confirmBigAddTitle" : "confirmBigTakeTitle", { n: amount }),
+              t("confirmBigText", { name: state.childName, have: state.points, after: state.points + delta }),
+              t(delta > 0 ? "confirmBigAddBtn" : "confirmBigTakeBtn"),
+              applyManual
+            );
+          }
+          applyManual();
           return;
         }
 
         /* ----- parent: tasks / rewards CRUD ----- */
+        if (action === "rate-task") return rateTaskModal(state.tasks.find((t) => t.id === id));
         if (action === "add-task") return taskFormModal(null);
         if (action === "edit-task") return taskFormModal(state.tasks.find((t) => t.id === id));
         if (action === "delete-task") {
