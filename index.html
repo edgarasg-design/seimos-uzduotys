@@ -948,7 +948,7 @@
       let saving = false;
       let saveQueued = false;
       let modalEmoji = null;
-      const APP_VERSION = "2026-12-13.5";
+      const APP_VERSION = "2026-12-13.6";
       /* Sanity caps so a typing slip (e.g. 10000000) can't wreck the
          balance. The max="" attribute alone doesn't stop typing past
          it on phones, so these are enforced in JS on submit. */
@@ -1856,7 +1856,7 @@
             tk.status = "done"; tk.doneDate = todayStr();
             tk.awardedPercent = pct; tk.awardedPoints = awardedNow; tk.returned = false;
             s.points += awardedNow;
-            addHistory(s, tk.title + (pct < 100 ? " (" + pct + "%)" : ""), awardedNow, "task");
+            addHistory(s, tk.title + " (" + pct + "%)", awardedNow, "task");
           });
           delete approvalPct[taskId];
           if (awardedNow > 0) toast(t("approvedToast", { n: awardedNow }));
@@ -2093,7 +2093,7 @@
             t.status = "done"; t.doneDate = todayStr();
             t.awardedPercent = pct; t.awardedPoints = awarded; t.returned = false;
             s.points += awarded;
-            addHistory(s, t.title + (pct < 100 ? " (" + pct + "%)" : ""), awarded, "task");
+            addHistory(s, t.title + " (" + pct + "%)", awarded, "task");
           });
           delete approvalPct[id];
           toast(t("approvedToast", { n: awarded }));
