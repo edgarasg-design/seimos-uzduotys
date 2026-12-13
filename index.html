@@ -252,6 +252,11 @@
       .pct-preset.selected { background: linear-gradient(180deg, #17c184, var(--teal)); color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.12); }
       .pct-range { width: 100%; min-height: 40px; margin-top: 6px; accent-color: var(--teal); }
       .approval-card { border: 3px solid var(--yellow); background: #fffdf4; }
+      .item-card.fresh { animation: fresh-pulse 1.1s ease 3; }
+      @keyframes fresh-pulse {
+        0%, 100% { box-shadow: var(--shadow); }
+        50% { box-shadow: 0 0 0 4px var(--yellow), var(--shadow-big); background: #fff8ea; }
+      }
       .muted-card { opacity: .78; }
       .stamp {
         position: absolute; right: 14px; top: 12px; transform: rotate(10deg);
@@ -380,7 +385,7 @@
       .loading .big { font-size: 56px; display: block; margin-bottom: 10px; animation: bob 1s ease-in-out infinite alternate; }
       @keyframes bob { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-12px) rotate(5deg); } }
       @media (prefers-reduced-motion: reduce) {
-        .confetti-piece, .loading .big, .sync-pill .spin { animation: none; }
+        .confetti-piece, .loading .big, .sync-pill .spin, .item-card.fresh { animation: none; }
         .celebrate-box, .modal-sheet { animation: none; }
       }
     </style>
@@ -462,7 +467,14 @@
           repeatWeekly: "Kas savaitę",
           today: "šiandien",
           yesterday: "vakar",
-          dataUpdated: "Duomenys atnaujinti iš kito telefono",
+          dataUpdated: "🔄 Atnaujinta iš kito telefono",
+          newTaskToast: "🆕 Nauja užduotis: {title}",
+          newTasksToast: "🆕 Naujos užduotys: {n}",
+          newRewardToast: "🎁 Naujas apdovanojimas: {title}",
+          taskDoneToast: "🔔 {name} atliko: {title}",
+          rewardWantedToast: "🎁 {name} nori: {title}",
+          taskReturnedInfoToast: "↩️ Užduotis grąžinta: {title}",
+          pointsNowToast: "⭐ Taškai dabar: {n}",
           codeInvalid: "Kodas nebegalioja — prisijunk iš naujo",
           saveFail: "Nepavyko išsaugoti — patikrink internetą",
           rewardYours: "Apdovanojimas tavo!",
@@ -583,6 +595,7 @@
           updateTitle: "🔄 Programos atnaujinimas",
           updateHelp: "Versija {v}. Programa kraunama iš interneto, todėl naujausia versija atsiranda pati – jei nori atnaujinti dabar, paspausk mygtuką.",
           updateBtn: "🔄 Atnaujinti dabar",
+          updatingToast: "🔄 Atnaujinama…",
           notEnoughPoints: "Nepakanka taškų: yra {have} ⭐, reikia {need} ⭐",
           rewardGivenToast: "Apdovanojimas duotas 🎁",
           requestRejectedToast: "Prašymas atmestas",
@@ -655,7 +668,14 @@
           repeatWeekly: "Weekly",
           today: "today",
           yesterday: "yesterday",
-          dataUpdated: "Updated from another phone",
+          dataUpdated: "🔄 Updated from another phone",
+          newTaskToast: "🆕 New task: {title}",
+          newTasksToast: "🆕 New tasks: {n}",
+          newRewardToast: "🎁 New reward: {title}",
+          taskDoneToast: "🔔 {name} did it: {title}",
+          rewardWantedToast: "🎁 {name} wants: {title}",
+          taskReturnedInfoToast: "↩️ Task sent back: {title}",
+          pointsNowToast: "⭐ Points now: {n}",
           codeInvalid: "Your code no longer works — log in again",
           saveFail: "Couldn't save — check your internet",
           rewardYours: "The reward is yours!",
@@ -776,6 +796,7 @@
           updateTitle: "🔄 App update",
           updateHelp: "Version {v}. The app loads from the internet, so the newest version appears by itself – tap the button to update right now.",
           updateBtn: "🔄 Update now",
+          updatingToast: "🔄 Updating…",
           notEnoughPoints: "Not enough points: {have} ⭐ available, {need} ⭐ needed",
           rewardGivenToast: "Reward given 🎁",
           requestRejectedToast: "Request rejected",
@@ -863,7 +884,7 @@
       let saving = false;
       let saveQueued = false;
       let modalEmoji = null;
-      const APP_VERSION = "2026-12-13";
+      const APP_VERSION = "2026-12-13.2";
       let approvalPct = {};   // taskId -> percent chosen on the approval card
 
       /* ---------------- helpers ---------------- */
@@ -899,12 +920,17 @@
         return CHIP_COLORS[h % CHIP_COLORS.length];
       }
       let toastTimer = null;
-      function toast(msg) {
+      function toast(msg, ms) {
         const el = $("#toast");
         el.textContent = msg;
         el.classList.add("show");
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
+        toastTimer = setTimeout(() => el.classList.remove("show"), ms || 2800);
+      }
+      /* Cards that just arrived from another phone pulse briefly. */
+      let freshIds = {};
+      function freshClass(id) {
+        return freshIds[id] && freshIds[id] > Date.now() ? " fresh" : "";
       }
       function setSyncing(on) { $("#syncPill").classList.toggle("show", !!on); }
 
@@ -999,9 +1025,12 @@
             if (res && res.ok) {
               version = res.version;
             } else if (res && res.error === "conflict") {
+              const change = describeChange(state, normalizeState(res.state));
               state = normalizeState(res.state); version = res.version;
-              render();
-              toast(t("dataUpdated"));
+              markFresh(change.fresh);
+              renderPreserving();
+              checkCelebration();
+              toast(t("dataUpdated"), 4500);
             } else if (res && res.error === "bad_code") {
               toast(t("codeInvalid"));
               logout();
@@ -1016,23 +1045,96 @@
       }
       function mutate(fn) { fn(state); render(); persist(); }
 
-      async function refresh() {
-        if (DEMO || !myCode || saving) return;
-        if ($("#modalRoot").firstChild) return;               // don't wipe an open form
+      /* What changed on another phone, in one short message. */
+      function describeChange(oldS, newS) {
+        const byId = (list) => { const m = {}; (list || []).forEach((x) => { m[x.id] = x; }); return m; };
+        const oldTasks = byId(oldS && oldS.tasks), oldRewards = byId(oldS && oldS.rewards);
+        const oldReds = byId(oldS && oldS.redemptions);
+        const newTasks = newS.tasks.filter((x) => !oldTasks[x.id]);
+        const newRewards = newS.rewards.filter((x) => !oldRewards[x.id]);
+        const returned = newS.tasks.filter((x) => x.returned && oldTasks[x.id] && !oldTasks[x.id].returned);
+        const pendingTasks = newS.tasks.filter(
+          (x) => x.status === "pending" && oldTasks[x.id] && oldTasks[x.id].status !== "pending");
+        const pendingReds = newS.redemptions.filter(
+          (x) => x.status === "pending" && oldReds[x.id] && oldReds[x.id].status !== "pending");
+        const fresh = newTasks.concat(newRewards, returned, pendingTasks, pendingReds).map((x) => x.id);
+        let msg = null;
+        if (myRole === "parent" && pendingTasks.length)
+          msg = t("taskDoneToast", { name: newS.childName, title: pendingTasks[0].title });
+        else if (myRole === "parent" && pendingReds.length)
+          msg = t("rewardWantedToast", { name: newS.childName, title: pendingReds[0].rewardTitle });
+        else if (returned.length)
+          msg = t("taskReturnedInfoToast", { title: returned[0].title });
+        else if (newTasks.length === 1)
+          msg = t("newTaskToast", { title: newTasks[0].title });
+        else if (newTasks.length > 1)
+          msg = t("newTasksToast", { n: newTasks.length });
+        else if (newRewards.length)
+          msg = t("newRewardToast", { title: newRewards[0].title });
+        else if (oldS && newS.points !== oldS.points)
+          msg = t("pointsNowToast", { n: newS.points });
+        else
+          msg = t("dataUpdated");
+        return { msg, fresh };
+      }
+      function markFresh(ids) {
+        const until = Date.now() + 10000;
+        (ids || []).forEach((id) => { freshIds[id] = until; });
+      }
+      /* Re-render with remote data without losing typed text, focus or scroll.
+         An open modal lives outside #app, so it is never wiped either. */
+      function renderPreserving() {
+        const saved = {};
+        document.querySelectorAll("#app input[id], #app textarea[id], #app select[id]")
+          .forEach((el) => { saved[el.id] = el.value; });
         const ae = document.activeElement;
-        if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
+        const focusId = ae && ae.id && $("#app").contains(ae) ? ae.id : null;
+        let selStart = null, selEnd = null;
+        try { selStart = ae.selectionStart; selEnd = ae.selectionEnd; } catch (e) {}
+        const picked = document.querySelector("#settingsAvatars .emoji-opt.selected");
+        const pickedEmoji = picked ? picked.dataset.emoji : null;
+        const y = window.scrollY;
+        render();
+        Object.keys(saved).forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = saved[id];
+        });
+        if (pickedEmoji) document.querySelectorAll("#settingsAvatars .emoji-opt").forEach((b) =>
+          b.classList.toggle("selected", b.dataset.emoji === pickedEmoji));
+        if (focusId) {
+          const el = document.getElementById(focusId);
+          if (el) {
+            el.focus({ preventScroll: true });
+            try { if (selStart != null) el.setSelectionRange(selStart, selEnd); } catch (e) {}
+          }
+        }
+        window.scrollTo(0, y);
+      }
+
+      let refreshing = false;
+      async function refresh() {
+        if (DEMO || !myCode || saving || refreshing || document.hidden) return;
+        refreshing = true;
         try {
           const res = await rpc("get_state", { p_code: myCode });
           if (res && res.state && res.version !== version) {
+            const change = describeChange(state, normalizeState(res.state));
             state = normalizeState(res.state); version = res.version;
-            render();
-            checkCelebration();
+            markFresh(change.fresh);
+            renderPreserving();
+            const celebrated = checkCelebration();
+            if (!celebrated && change.msg) toast(change.msg, 4500);
           }
         } catch (e) { /* silent — next cycle retries */ }
+        finally { refreshing = false; }
       }
-      setInterval(refresh, 15000);
+      /* Near-live: every change one phone saves shows on the others
+         within ~3 seconds, and instantly when the app comes back. */
+      setInterval(refresh, 3000);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
       window.addEventListener("focus", refresh);
+      window.addEventListener("pageshow", refresh);
+      window.addEventListener("online", refresh);
 
       /* ---------------- domain logic ---------------- */
       // Child visibility: available & pending always; done reappears per repeat rule.
@@ -1078,13 +1180,13 @@
 
       /* ---------------- celebration ---------------- */
       function checkCelebration() {
-        if (myRole !== "child" || !state) return;
+        if (myRole !== "child" || !state) return false;
         const approvedIds = state.redemptions.filter((r) => r.status === "approved").map((r) => r.id);
         let seen = null;
         try { seen = JSON.parse(localStorage.getItem(LS_SEEN) || "null"); } catch (e) {}
         const now = { points: state.points, approvedIds };
         localStorage.setItem(LS_SEEN, JSON.stringify(now));
-        if (!seen) return; // first visit — set baseline, no party yet
+        if (!seen) return false; // first visit — set baseline, no party yet
         const gained = state.points - (seen.points || 0);
         const newRewards = state.redemptions.filter(
           (r) => r.status === "approved" && !(seen.approvedIds || []).includes(r.id)
@@ -1092,10 +1194,13 @@
         if (newRewards.length) {
           showCelebration("🎁", t("rewardYours"),
             t("rewardYoursText", { title: newRewards[0].rewardTitle, name: state.childName }));
+          return true;
         } else if (gained > 0) {
           showCelebration("⭐", t("wellDoneName", { name: state.childName }),
             t("gainedText", { n: gained }));
+          return true;
         }
+        return false;
       }
       function showCelebration(emoji, title, text) {
         const pieces = ["⭐","🎉","🟠","🟢","🟡","🔵","🩷","✨"];
@@ -1339,7 +1444,7 @@
             const preset = (v) =>
               '<button type="button" class="pct-preset' + (pct === v ? " selected" : "") +
               '" data-action="pct-preset" data-id="' + task.id + '" data-pct="' + v + '">' + v + "%</button>";
-            return '<div class="item-card approval-card"><div class="item-row">' +
+            return '<div class="item-card approval-card' + freshClass(task.id) + '"><div class="item-row">' +
               '<div class="chip" style="background:' + chipColor(task.id) + '">' + esc(task.emoji) + "</div>" +
               '<div class="item-main"><div class="item-title">' + esc(task.title) + "</div>" +
               '<div class="item-meta">' + esc(t("saysDone", { name: state.childName })) + "</div></div>" +
@@ -1359,7 +1464,7 @@
               "</div></div>";
           }).join("");
           html += pendingReds.map((r) =>
-            '<div class="item-card approval-card"><div class="item-row">' +
+            '<div class="item-card approval-card' + freshClass(r.id) + '"><div class="item-row">' +
               '<div class="chip" style="background:' + chipColor(r.id) + '">🎁</div>' +
               '<div class="item-main"><div class="item-title">' + esc(r.rewardTitle) + "</div>" +
               '<div class="item-meta">' + esc(t("wantsReward", { name: state.childName })) + "</div></div>" +
@@ -1389,7 +1494,7 @@
         if (!state.tasks.length)
           html += '<div class="empty"><span class="big">🧹</span>' + esc(t("noTasksParent")) + "</div>";
         html += state.tasks.map((task) =>
-          '<div class="item-card"><div class="item-row">' +
+          '<div class="item-card' + freshClass(task.id) + '"><div class="item-row">' +
             '<div class="chip" style="background:' + chipColor(task.id) + '">' + esc(task.emoji) + "</div>" +
             '<div class="item-main"><div class="item-title">' + esc(task.title) + "</div>" +
               (task.desc ? '<div class="item-desc">' + esc(task.desc) + "</div>" : "") +
@@ -1419,7 +1524,7 @@
         if (!state.rewards.length)
           html += '<div class="empty"><span class="big">🎁</span>' + esc(t("noRewardsParent")) + "</div>";
         html += state.rewards.map((r) =>
-          '<div class="item-card"><div class="item-row">' +
+          '<div class="item-card' + freshClass(r.id) + '"><div class="item-row">' +
             '<div class="chip" style="background:' + chipColor(r.id) + '">' + esc(r.emoji) + "</div>" +
             '<div class="item-main"><div class="item-title">' + esc(r.title) + "</div>" +
             '<div class="item-meta">' +
@@ -1438,6 +1543,15 @@
         return html;
       }
 
+      function updateCardHtml() {
+        return (
+          '<div class="card">' +
+            '<h3 class="chunky" style="margin:0 0 6px;font-size:21px">' + esc(t("updateTitle")) + "</h3>" +
+            '<p style="margin:0 0 14px;color:var(--ink-soft);font-weight:700">' + esc(t("updateHelp", { v: APP_VERSION })) + "</p>" +
+            '<button class="btn btn-soft btn-block" data-action="app-update">' + esc(t("updateBtn")) + "</button>" +
+          "</div>"
+        );
+      }
       function parentSettingsTab() {
         return (
           '<h2 class="section-title">' + esc(t("settingsTitle")) + "</h2>" +
@@ -1467,11 +1581,7 @@
               '<p style="margin:0 0 14px;color:var(--ink-soft);font-weight:700">' + esc(t("demoHelp")) + "</p>" +
               '<button class="btn btn-danger-soft btn-block" data-action="demo-reset">' + esc(t("demoClearBtn")) + "</button></div>"
             : "") +
-          '<div class="card">' +
-            '<h3 class="chunky" style="margin:0 0 6px;font-size:21px">' + esc(t("updateTitle")) + "</h3>" +
-            '<p style="margin:0 0 14px;color:var(--ink-soft);font-weight:700">' + esc(t("updateHelp", { v: APP_VERSION })) + "</p>" +
-            '<button class="btn btn-soft btn-block" data-action="app-update">' + esc(t("updateBtn")) + "</button>" +
-          "</div>" +
+          updateCardHtml() +
           '<button class="btn btn-ghost btn-block btn-big" data-action="logout">' + esc(t("logoutBtn")) + "</button>"
         );
       }
@@ -1589,15 +1699,29 @@
             "</div>" +
           "</div>";
 
-        if (activeTab === "tasks") body += childTasksTab();
-        else body += childRewardsTab();
+        if (activeTab === "rewards") body += childRewardsTab();
+        else if (activeTab === "settings") body += childSettingsTab();
+        else body += childTasksTab();
 
         $("#app").innerHTML = '<div class="wrap">' + body + "</div>" + tabbarHtml([
           { id: "tasks", emoji: "🧹", label: t("tabTasks") },
-          { id: "rewards", emoji: "🎁", label: t("tabRewards") }
+          { id: "rewards", emoji: "🎁", label: t("tabRewards") },
+          { id: "settings", emoji: "⚙️", label: t("tabSettings") }
         ]);
       }
 
+      function childSettingsTab() {
+        return (
+          '<h2 class="section-title">' + esc(t("settingsTitle")) + "</h2>" +
+          '<div class="card">' +
+            '<h3 class="chunky" style="margin:0 0 6px;font-size:21px">' + esc(t("languageTitle")) + "</h3>" +
+            '<p style="margin:0 0 14px;color:var(--ink-soft);font-weight:700">' + esc(t("languageHelp")) + "</p>" +
+            langToggleHtml() +
+          "</div>" +
+          updateCardHtml() +
+          '<button class="btn btn-ghost btn-block btn-big" data-action="logout">' + esc(t("logoutBtn")) + "</button>"
+        );
+      }
       function childTasksTab() {
         const todo = state.tasks.filter((t) => childTaskState(t) !== "done");
         const done = state.tasks.filter(doneThisPeriod);
@@ -1608,7 +1732,7 @@
           html += '<div class="empty"><span class="big">🏆</span>' + esc(t("allDoneChild")) + "</div>";
         html += todo.map((task) => {
           const pending = task.status === "pending";
-          return '<div class="item-card' + (pending ? " muted-card" : "") + '">' +
+          return '<div class="item-card' + (pending ? " muted-card" : "") + freshClass(task.id) + '">' +
             (pending ? '<span class="stamp">⏳</span>' : "") +
             '<div class="item-row">' +
               '<div class="chip" style="background:' + chipColor(task.id) + '">' + esc(task.emoji) + "</div>" +
@@ -1654,7 +1778,7 @@
           );
           const afford = state.points >= r.cost;
           const pct = Math.min(100, Math.round((state.points / r.cost) * 100));
-          return '<div class="item-card">' +
+          return '<div class="item-card' + freshClass(r.id) + '">' +
             '<div class="item-row">' +
               '<div class="chip" style="background:' + chipColor(r.id) + '">' + esc(r.emoji) + "</div>" +
               '<div class="item-main"><div class="item-title" style="font-size:23px">' + esc(r.title) + "</div></div>" +
@@ -1730,7 +1854,20 @@
         if (action === "tab") { activeTab = el.dataset.tab; render(); window.scrollTo(0, 0); return; }
         if (action === "lang") { setLang(el.dataset.lang); return; }
         if (action === "pct-preset") { applyApprovalPct(id, Number(el.dataset.pct), el); return; }
-        if (action === "app-update") { location.reload(); return; }
+        if (action === "app-update") {
+          toast(t("updatingToast"));
+          try {
+            if (!DEMO && myCode) {
+              const res = await rpc("get_state", { p_code: myCode });
+              if (res && res.state) {
+                state = normalizeState(res.state); version = res.version;
+                renderPreserving();
+              }
+            }
+            location.reload();
+          } catch (e) { toast(t("failInternet")); }
+          return;
+        }
 
         if (action === "emoji-pick") {
           modalEmoji = el.dataset.emoji;
