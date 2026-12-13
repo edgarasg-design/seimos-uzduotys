@@ -257,10 +257,10 @@
       .pct-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
       .pct-label { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 19px; color: var(--ink); }
       .pct-readout { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 21px; color: var(--teal-dark); }
-      .pct-presets { display: flex; gap: 8px; margin-top: 10px; }
+      .pct-presets { display: flex; gap: 6px; margin-top: 10px; }
       .pct-preset {
         flex: 1; min-height: 46px; border-radius: 999px; background: #f4ecdb;
-        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 16.5px; color: var(--ink-soft);
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 15.5px; color: var(--ink-soft); padding: 0 2px;
       }
       .pct-preset.selected { background: linear-gradient(180deg, #17c184, var(--teal)); color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.12); }
       .pct-range { width: 100%; min-height: 40px; margin-top: 6px; accent-color: var(--teal); }
@@ -308,6 +308,7 @@
         padding: 4px 13px; border-radius: 999px; flex: none; min-width: 64px; text-align: center;
       }
       .hist-plus { background: var(--teal-soft); color: var(--teal-dark); }
+      .hist-zero { background: var(--orange-soft); color: var(--orange-dark); }
       .hist-minus { background: var(--orange-soft); color: var(--orange-dark); }
       .hist-text { flex: 1; font-weight: 800; overflow-wrap: anywhere; }
       .hist-date { color: var(--ink-soft); font-weight: 800; font-size: 13.5px; flex: none; }
@@ -624,8 +625,10 @@
           pctReadout: "{pct}% → +{n} ⭐ iš {total}",
           choosePctFirst: "Pirmiausia pasirink %",
           approvePoints: "Patvirtinti ✅ +{n} ⭐",
-          statusReturned: "↩️ Grąžinta – reikia padaryti",
-          returnedNote: "↩️ Grąžinta – padaryk iki galo!",
+          redoBtn: "↩️ Grąžinti perdaryti (0%)",
+          redoToast: "↩️ Grąžinta perdaryti iš naujo (0%)",
+          statusReturned: "↩️ Grąžinta – perdaryti iš naujo",
+          returnedNote: "↩️ Grąžinta – padaryk iš naujo!",
           doneNotePartial: "Padaryta {pct}% ✅ Gavai +{n} ⭐",
           cancelDoneTitle: "Atšaukti atliktą užduotį?",
           cancelDoneText: "„{title}“ grįš pas {name}, kad ją atliktų, o už ją gauti {n} ⭐ bus atimti.",
@@ -844,8 +847,10 @@
           pctReadout: "{pct}% → +{n} ⭐ of {total}",
           choosePctFirst: "Choose % first",
           approvePoints: "Approve ✅ +{n} ⭐",
-          statusReturned: "↩️ Sent back – needs doing",
-          returnedNote: "↩️ Sent back – finish it properly!",
+          redoBtn: "↩️ Send back to redo (0%)",
+          redoToast: "↩️ Sent back to redo from the start (0%)",
+          statusReturned: "↩️ Sent back – redo from the start",
+          returnedNote: "↩️ Sent back – do it again from the start!",
           doneNotePartial: "Done {pct}% ✅ You earned +{n} ⭐",
           cancelDoneTitle: "Cancel this completed task?",
           cancelDoneText: "“{title}” will go back to {name} to do again, and the {n} ⭐ earned for it will be taken back.",
@@ -950,7 +955,7 @@
       let saving = false;
       let saveQueued = false;
       let modalEmoji = null;
-      const APP_VERSION = "2026-12-13.7";
+      const APP_VERSION = "2026-12-13.8";
       /* Sanity caps so a typing slip (e.g. 10000000) can't wreck the
          balance. The max="" attribute alone doesn't stop typing past
          it on phones, so these are enforced in JS on submit. */
@@ -1246,6 +1251,7 @@
                state.redemptions.filter((r) => r.status === "pending").length;
       }
       function pctPoints(task, pct) {
+        if (!pct || pct <= 0) return 0; // 0% = redo the whole task, no points
         return Math.max(1, Math.round(task.points * pct / 100));
       }
       function addHistory(s, text, delta, kind) {
@@ -1509,8 +1515,8 @@
           return '<div class="empty"><span class="big">🌱</span>' + esc(t("historyEmpty")) + "</div>";
         return items.map((h) =>
           '<div class="hist-row">' +
-            '<span class="hist-delta ' + (h.delta >= 0 ? "hist-plus" : "hist-minus") + '">' +
-              (h.delta >= 0 ? "+" : "") + h.delta + " ⭐</span>" +
+            '<span class="hist-delta ' + (h.delta > 0 ? "hist-plus" : h.delta < 0 ? "hist-minus" : "hist-zero") + '">' +
+              (h.delta > 0 ? "+" : "") + h.delta + " ⭐</span>" +
             '<span class="hist-text">' + esc(h.text) + "</span>" +
             '<span class="hist-date">' + esc(fmtDate(h.date)) + "</span>" +
           "</div>"
@@ -1567,8 +1573,8 @@
           html += '<h2 class="section-title">' + esc(t("approvalsTitle")) + ' <span class="badge-count">' +
             (pendingTasks.length + pendingReds.length) + "</span></h2>";
           html += pendingTasks.map((task) => {
-            const pct = approvalPct[task.id] || null;
-            const awarded = pct ? pctPoints(task, pct) : 0;
+            const pct = (task.id in approvalPct) ? approvalPct[task.id] : null;
+            const awarded = pct != null ? pctPoints(task, pct) : 0;
             const preset = (v) =>
               '<button type="button" class="pct-preset' + (pct === v ? " selected" : "") +
               '" data-action="pct-preset" data-id="' + task.id + '" data-pct="' + v + '">' + v + "%</button>";
@@ -1580,16 +1586,16 @@
               '<div class="pct-box">' +
                 '<div class="pct-head"><span class="pct-label">' + esc(t("pctLabel")) + "</span>" +
                 '<span class="pct-readout" data-pct-readout>' +
-                  esc(pct ? t("pctReadout", { pct: pct, n: awarded, total: task.points }) : t("choosePctFirst")) + "</span></div>" +
-                '<div class="pct-presets">' + preset(25) + preset(50) + preset(75) + preset(100) + "</div>" +
-                '<input type="range" class="pct-range" min="5" max="100" step="5" value="' + (pct || 5) +
+                  esc(pct != null ? t("pctReadout", { pct: pct, n: awarded, total: task.points }) : t("choosePctFirst")) + "</span></div>" +
+                '<div class="pct-presets">' + preset(0) + preset(25) + preset(50) + preset(75) + preset(100) + "</div>" +
+                '<input type="range" class="pct-range" min="0" max="100" step="5" value="' + (pct != null ? pct : 0) +
                   '" data-pct-range data-id="' + task.id + '" aria-label="' + esc(t("pctLabel")) + '" />' +
               "</div>" +
               '<div class="item-actions">' +
                 '<button class="btn btn-danger-soft" data-action="reject-task" data-id="' + task.id + '">' + esc(t("cancelTaskBtn")) + "</button>" +
-                '<button class="btn btn-green" data-action="approve-task" data-id="' + task.id + '" data-approve-btn' +
-                  (pct ? "" : " disabled") + '>' +
-                  esc(pct ? t("approvePoints", { n: awarded }) : t("choosePctFirst")) + "</button>" +
+                '<button class="btn ' + (pct === 0 ? "btn-orange" : "btn-green") + '" data-action="approve-task" data-id="' + task.id + '" data-approve-btn' +
+                  (pct != null ? "" : " disabled") + '>' +
+                  esc(pct == null ? t("choosePctFirst") : pct === 0 ? t("redoBtn") : t("approvePoints", { n: awarded })) + "</button>" +
               "</div></div>";
           }).join("");
           html += pendingReds.map((r) =>
@@ -1811,8 +1817,8 @@
          selector and bookkeeping as approving a pending task. */
       function rateTaskModal(task) {
         if (!task) return;
-        evalPct = approvalPct[task.id] || null;
-        const awarded = evalPct ? pctPoints(task, evalPct) : 0;
+        evalPct = (task.id in approvalPct) ? approvalPct[task.id] : null;
+        const awarded = evalPct != null ? pctPoints(task, evalPct) : 0;
         const preset = (v) =>
           '<button type="button" class="pct-preset' + (evalPct === v ? " selected" : "") +
           '" data-eval-preset="' + v + '">' + v + "%</button>";
@@ -1823,19 +1829,19 @@
           '<div class="pct-box">' +
             '<div class="pct-head"><span class="pct-label">' + esc(t("pctLabel")) + "</span>" +
             '<span class="pct-readout" id="evalReadout">' +
-              esc(evalPct ? t("pctReadout", { pct: evalPct, n: awarded, total: task.points }) : t("choosePctFirst")) + "</span></div>" +
-            '<div class="pct-presets">' + preset(25) + preset(50) + preset(75) + preset(100) + "</div>" +
-            '<input type="range" class="pct-range" id="evalRange" min="5" max="100" step="5" value="' + (evalPct || 5) +
+              esc(evalPct != null ? t("pctReadout", { pct: evalPct, n: awarded, total: task.points }) : t("choosePctFirst")) + "</span></div>" +
+            '<div class="pct-presets">' + preset(0) + preset(25) + preset(50) + preset(75) + preset(100) + "</div>" +
+            '<input type="range" class="pct-range" id="evalRange" min="0" max="100" step="5" value="' + (evalPct != null ? evalPct : 0) +
               '" aria-label="' + esc(t("pctLabel")) + '" />' +
           "</div>" +
           '<div class="item-actions">' +
             '<button type="button" class="btn btn-ghost" data-action="modal-close">' + esc(t("cancel")) + "</button>" +
-            '<button type="button" class="btn btn-green" id="evalConfirm"' + (evalPct ? "" : " disabled") + '>' +
-              esc(evalPct ? t("approvePoints", { n: awarded }) : t("choosePctFirst")) + "</button>" +
+            '<button type="button" class="btn ' + (evalPct === 0 ? "btn-orange" : "btn-green") + '" id="evalConfirm"' + (evalPct != null ? "" : " disabled") + '>' +
+              esc(evalPct == null ? t("choosePctFirst") : evalPct === 0 ? t("redoBtn") : t("approvePoints", { n: awarded })) + "</button>" +
           "</div>"
         );
         const setEvalPct = (pct) => {
-          evalPct = Math.max(5, Math.min(100, Math.round(pct / 5) * 5));
+          evalPct = Math.max(0, Math.min(100, Math.round(pct / 5) * 5));
           const n = pctPoints(task, evalPct);
           $("#evalReadout").textContent = t("pctReadout", { pct: evalPct, n: n, total: task.points });
           const range = $("#evalRange");
@@ -1844,28 +1850,40 @@
             b.classList.toggle("selected", Number(b.dataset.evalPreset) === evalPct));
           const confirmBtn = $("#evalConfirm");
           confirmBtn.disabled = false;
-          confirmBtn.textContent = t("approvePoints", { n: n });
+          confirmBtn.classList.toggle("btn-orange", evalPct === 0);
+          confirmBtn.classList.toggle("btn-green", evalPct !== 0);
+          confirmBtn.textContent = evalPct === 0 ? t("redoBtn") : t("approvePoints", { n: n });
         };
         document.querySelectorAll("[data-eval-preset]").forEach((b) =>
           b.addEventListener("click", () => setEvalPct(Number(b.dataset.evalPreset))));
         $("#evalRange").addEventListener("input", (ev) => setEvalPct(Number(ev.target.value)));
         $("#evalConfirm").addEventListener("click", () => {
-          if (!evalPct) return;
+          if (evalPct == null) return;
           const pct = evalPct;
           const taskId = task.id;
           let awardedNow = 0;
+          let applied = false;
           closeModal();
           mutate((s) => {
             const tk = s.tasks.find((x) => x.id === taskId);
             if (!tk || doneThisPeriod(tk)) return;
+            applied = true;
             awardedNow = pctPoints(tk, pct);
-            tk.status = "done"; tk.doneDate = todayStr();
-            tk.awardedPercent = pct; tk.awardedPoints = awardedNow; tk.returned = false;
-            s.points += awardedNow;
+            if (pct === 0) {
+              // 0% — nothing done / tried to cheat: no points, task goes
+              // back to the child to redo the whole thing from the start.
+              tk.status = "available"; tk.doneDate = null;
+              tk.awardedPercent = 0; tk.awardedPoints = 0; tk.returned = true;
+            } else {
+              tk.status = "done"; tk.doneDate = todayStr();
+              tk.awardedPercent = pct; tk.awardedPoints = awardedNow; tk.returned = false;
+              s.points += awardedNow;
+            }
             addHistory(s, tk.title + " (" + pct + "%)", awardedNow, "task");
           });
           delete approvalPct[taskId];
-          if (awardedNow > 0) toast(t("approvedToast", { n: awardedNow }));
+          if (applied && pct === 0) toast(t("redoToast"));
+          else if (awardedNow > 0) toast(t("approvedToast", { n: awardedNow }));
         });
       }
 
@@ -2029,7 +2047,7 @@
          GLOBAL ACTIONS
          ================================================================ */
       function applyApprovalPct(id, pct, fromEl) {
-        pct = Math.max(5, Math.min(100, Math.round(pct / 5) * 5));
+        pct = Math.max(0, Math.min(100, Math.round(pct / 5) * 5));
         approvalPct[id] = pct;
         const task = state && state.tasks.find((x) => x.id === id);
         const card = fromEl && fromEl.closest(".approval-card");
@@ -2042,7 +2060,12 @@
         card.querySelectorAll(".pct-preset").forEach((b) =>
           b.classList.toggle("selected", Number(b.dataset.pct) === pct));
         const approveBtn = card.querySelector("[data-approve-btn]");
-        if (approveBtn) { approveBtn.disabled = false; approveBtn.textContent = t("approvePoints", { n: awarded }); }
+        if (approveBtn) {
+          approveBtn.disabled = false;
+          approveBtn.classList.toggle("btn-orange", pct === 0);
+          approveBtn.classList.toggle("btn-green", pct !== 0);
+          approveBtn.textContent = pct === 0 ? t("redoBtn") : t("approvePoints", { n: awarded });
+        }
       }
       document.addEventListener("input", (ev) => {
         const range = ev.target.closest ? ev.target.closest("[data-pct-range]") : null;
@@ -2091,19 +2114,29 @@
         /* ----- parent: approvals ----- */
         if (action === "approve-task") {
           const pct = approvalPct[id];
-          if (!pct) { toast(t("choosePctFirst")); return; }
+          if (pct == null) { toast(t("choosePctFirst")); return; }
           const task0 = state.tasks.find((x) => x.id === id);
           const awarded = task0 ? pctPoints(task0, pct) : 0;
+          let applied = false;
           mutate((s) => {
             const t = s.tasks.find((x) => x.id === id);
             if (!t || t.status !== "pending") return;
-            t.status = "done"; t.doneDate = todayStr();
-            t.awardedPercent = pct; t.awardedPoints = awarded; t.returned = false;
-            s.points += awarded;
+            applied = true;
+            if (pct === 0) {
+              // 0% — nothing done / tried to cheat: no points, task goes
+              // back to the child to redo the whole thing from the start.
+              t.status = "available"; t.doneDate = null;
+              t.awardedPercent = 0; t.awardedPoints = 0; t.returned = true;
+            } else {
+              t.status = "done"; t.doneDate = todayStr();
+              t.awardedPercent = pct; t.awardedPoints = awarded; t.returned = false;
+              s.points += awarded;
+            }
             addHistory(s, t.title + " (" + pct + "%)", awarded, "task");
           });
           delete approvalPct[id];
-          toast(t("approvedToast", { n: awarded }));
+          if (applied && pct === 0) toast(t("redoToast"));
+          else if (applied) toast(t("approvedToast", { n: awarded }));
           return;
         }
         if (action === "reject-task" || action === "cancel-task") {
